@@ -6,6 +6,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/) e conve
 
 ---
 
+## [1.6.0] - 2026-12-12
+
+### Alterado
+
+- Organização dos arquivos da interface em diretórios específicos para popup e importação.
+- Atualização dos caminhos internos e referências da extensão após a reorganização.
+
+### Corrigido
+
+- URLs desatualizadas do repositório nos links da documentação e da interface.
+- Validação e sanitização de backups importados e dados armazenados no histórico e whitelist.
+- Diagnósticos de tipagem em JavaScript no estado global, DOM e integrações da API.
+
+---
+
 ## [1.5.1] - 2026-08-16
 
 ### Adicionado
