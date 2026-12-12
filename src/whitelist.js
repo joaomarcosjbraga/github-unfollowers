@@ -11,7 +11,10 @@ const STORAGE_KEY = WHITELIST_STORAGE_KEY;
 /** @returns {Promise<Set<string>>} */
 export async function loadWhitelist() {
   const raw = await getStorage(STORAGE_KEY);
-  return new Set(Array.isArray(raw) ? raw : []);
+  const logins = Array.isArray(raw)
+    ? raw.filter((login) => typeof login === "string" && login.trim()).map((login) => login.trim())
+    : [];
+  return new Set(logins);
 }
 
 /** @param {Set<string>} set */

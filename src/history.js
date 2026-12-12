@@ -18,7 +18,16 @@ export async function loadHistory() {
   const raw = await getStorage(STORAGE_KEY);
   if (!Array.isArray(raw)) return [];
   const cutoff = Date.now() - MAX_AGE_MS;
-  return raw.filter((e) => e.ts >= cutoff);
+  return raw.filter((e) =>
+    e &&
+    typeof e === "object" &&
+    typeof e.login === "string" &&
+    typeof e.avatar_url === "string" &&
+    typeof e.type === "string" &&
+    typeof e.ts === "number" &&
+    Number.isFinite(e.ts) &&
+    e.ts >= cutoff
+  );
 }
 
 /**

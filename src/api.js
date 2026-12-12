@@ -183,14 +183,17 @@ async function fetchAllPages(path) {
 // Endpoints de domínio
 // ---------------------------------------------------------------------------
 
+/** @returns {Promise<GHUser>} */
 export function fetchUser() {
   return ghFetch("/user");
 }
 
+/** @returns {Promise<GHUser[]>} */
 export function fetchFollowing(login) {
   return fetchAllPages(`/users/${login}/following`);
 }
 
+/** @returns {Promise<GHUser[]>} */
 export function fetchFollowers(login) {
   return fetchAllPages(`/users/${login}/followers`);
 }

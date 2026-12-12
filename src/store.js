@@ -6,8 +6,8 @@
  * a modifica; os demais apenas lêem.
  */
 const INITIAL_STATE = {
-  token: null,
-  user: null,
+  token: /** @type {string|null} */ (null),
+  user: /** @type {GHUser|null} */ (null),
   following: /** @type {GHUser[]} */ ([]),
   followers: /** @type {GHUser[]} */ ([]),
   unfollowers: /** @type {GHUser[]} */ ([]),
@@ -21,7 +21,8 @@ const INITIAL_STATE = {
   query: "",
   cancelMassAction: false,
   isProcessing: false,
-  unfollowable: new Set(),
+  whitelist: /** @type {Set<string>} */ (new Set()),
+  unfollowable: /** @type {Set<string>} */ (new Set()),
   showUnfollowable: false,
 };
 
@@ -45,6 +46,7 @@ export function resetState() {
     query: "",
     cancelMassAction: false,
     isProcessing: false,
+    whitelist: new Set(),
     unfollowable: new Set(),
     showUnfollowable: false,
   });

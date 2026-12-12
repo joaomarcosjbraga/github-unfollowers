@@ -57,11 +57,11 @@ A versão mais recente estará sempre disponível nesta página.
 
 O código-fonte do projeto está disponível publicamente para auditoria e contribuições:
 
-https://github.com/joaomjbraga/github-unfollowers
+https://github.com/byjoaomjbraga/github-unfollowers
 
 ## Contato
 
 Desenvolvedor: João M. J. Braga
 
 Repositório do projeto:
-https://github.com/joaomjbraga/github-unfollowers
+https://github.com/byjoaomjbraga/github-unfollowers

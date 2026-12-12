@@ -1,7 +1,7 @@
-import { initI18n, applyI18nToDOM, t, tHtml } from "./i18n.js";
-import { setStorage } from "./storage.js";
-import { WHITELIST_STORAGE_KEY } from "./whitelist.js";
-import { HISTORY_STORAGE_KEY } from "./history.js";
+import { initI18n, applyI18nToDOM, t, tHtml } from "../i18n.js";
+import { setStorage } from "../storage.js";
+import { WHITELIST_STORAGE_KEY } from "../whitelist.js";
+import { HISTORY_STORAGE_KEY } from "../history.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,11 +55,27 @@ async function onFile(file) {
   try {
     const text = await file.text();
     const data = JSON.parse(text);
-    if (!data || data.version !== 1 || !Array.isArray(data.whitelist) || !Array.isArray(data.history)) {
+    const validWhitelist = Array.isArray(data?.whitelist)
+      && data.whitelist.every((login) => typeof login === "string" && login.trim());
+    const validHistory = Array.isArray(data?.history)
+      && data.history.every((event) =>
+        event &&
+        typeof event === "object" &&
+        typeof event.login === "string" &&
+        typeof event.avatar_url === "string" &&
+        typeof event.type === "string" &&
+        typeof event.ts === "number" &&
+        Number.isFinite(event.ts)
+      );
+    if (!data || data.version !== 1 || !validWhitelist || !validHistory) {
       showError(t("importErrorFormat"));
       return;
     }
-    setPending(data, file.name);
+    setPending({
+      version: 1,
+      whitelist: [...new Set(data.whitelist.map((login) => login.trim()))],
+      history: data.history,
+    }, file.name);
   } catch (e) {
     showError(t("importErrorGeneric", { message: e.message }));
   }
@@ -67,14 +83,18 @@ async function onFile(file) {
 
 async function doImport() {
   if (!currentData) return;
-  await Promise.all([
-    setStorage(WHITELIST_STORAGE_KEY, currentData.whitelist),
-    setStorage(HISTORY_STORAGE_KEY, currentData.history),
-  ]);
-  setStep("step-done", "step-confirm");
-  $("confirm-box").classList.add("hidden");
-  $("file-box").classList.add("hidden");
-  $("done-box").classList.remove("hidden");
+  try {
+    await Promise.all([
+      setStorage(WHITELIST_STORAGE_KEY, currentData.whitelist),
+      setStorage(HISTORY_STORAGE_KEY, currentData.history),
+    ]);
+    setStep("step-done", "step-confirm");
+    $("confirm-box").classList.add("hidden");
+    $("file-box").classList.add("hidden");
+    $("done-box").classList.remove("hidden");
+  } catch (e) {
+    showError(t("importErrorGeneric", { message: e.message }));
+  }
 }
 
 function bind() {

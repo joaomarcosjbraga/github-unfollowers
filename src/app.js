@@ -11,6 +11,8 @@ import { initTheme, toggleTheme, applyTheme, saveTheme } from "./theme.js";
 import { getConfig, setConfig, getScenarios } from "./dev.js";
 import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
 
+/** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
+
 const { snapshots: SNAP, pending: PEND, cachedLists: CACHED_LISTS_KEY, massActionProgress: MASS_ACTION_KEY, unfollowableLogins: UNFOLLOWABLE_KEY } = STORAGE_KEYS;
 
 const tokenInput = $("token-input");
@@ -31,7 +33,9 @@ state.whitelist = new Set();
 /** @type {"dark"|"light"} */
 let currentTheme = "dark";
 
+/** @type {number|null} */
 let refreshTimer = null;
+/** @type {number|null} */
 let searchTimeout = null;
 
 function clearAutoRefresh() {
@@ -55,7 +59,10 @@ async function addUnfollowable(logins) {
 
 async function loadUnfollowable() {
   const raw = await getStorage(UNFOLLOWABLE_KEY);
-  state.unfollowable = new Set(Array.isArray(raw) ? raw : []);
+  const logins = Array.isArray(raw)
+    ? raw.filter((login) => typeof login === "string" && login.trim()).map((login) => login.trim())
+    : [];
+  state.unfollowable = new Set(logins);
 }
 
 async function persistState() {
@@ -68,6 +75,7 @@ async function persistState() {
   });
 }
 
+/** @param {GHUser} user */
 function setUserHeader(user) {
   const locale = getIntlLocale();
   $("header-user").href = `https://github.com/${user.login}`;
@@ -76,12 +84,14 @@ function setUserHeader(user) {
   $("header-followers").textContent = (user.followers ?? 0).toLocaleString(locale);
 }
 
+/** @param {HTMLElement} container @param {HTMLElement} activeEl */
 function setTabSelected(container, activeEl) {
-  container.querySelectorAll("[role='tab']").forEach((t) => {
-    const isActive = t === activeEl;
-    t.classList.toggle("active", isActive);
-    t.setAttribute("aria-selected", String(isActive));
-    t.tabIndex = isActive ? 0 : -1;
+  container.querySelectorAll("[role='tab']").forEach((element) => {
+    const tab = /** @type {HTMLElement} */ (element);
+    const isActive = tab === activeEl;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+    tab.tabIndex = isActive ? 0 : -1;
   });
 }
 
@@ -91,10 +101,12 @@ function resetViewState() {
   state.sortBy = "default";
   searchInput.value = "";
   $("list-label").textContent = t("listLabelUnfollowers");
-  setTabSelected($("results-state").querySelector(".tabs"), $("tab-all"));
+  const tabsContainer = $("results-state").querySelector(".tabs");
+  if (tabsContainer) setTabSelected(/** @type {HTMLElement} */ (tabsContainer), $("tab-all"));
   showMainTab("results");
 }
 
+/** @param {"results"|"history"|"whitelist"} tab */
 function showMainTab(tab) {
   $("results-state").classList.toggle("hidden", tab !== "results");
   $("history-state").classList.toggle("hidden", tab !== "history");
@@ -117,9 +129,11 @@ async function renderWhitelistTab() {
   const allUsers = [...state.following, ...state.followers];
   ui.renderWhitelistManager(state.whitelist, allUsers);
 
-  $("whitelist-list").querySelectorAll("[data-remove]").forEach((btn) => {
+  $("whitelist-list").querySelectorAll("[data-remove]").forEach((element) => {
+    const btn = /** @type {AppElement} */ (element);
     btn.addEventListener("click", () => {
       const login = btn.dataset.remove;
+      if (!login) return;
       removeFromWhitelist(login).then(() => {
         state.whitelist.delete(login);
         renderWhitelistTab();
@@ -129,23 +143,28 @@ async function renderWhitelistTab() {
   });
 }
 
+/**
+ * @param {{title:string,message:string,confirmText:string,confirmClass?:string,iconColor?:string}} options
+ * @returns {Promise<boolean>}
+ */
 function showConfirmModal({ title, message, confirmText, confirmClass = "btn-primary", iconColor }) {
   return new Promise((resolve) => {
     modalTitle.textContent = title;
     modalText.innerHTML = message;
     modalConfirm.textContent = confirmText;
     modalConfirm.className = `btn ${confirmClass} modal-confirm`;
-    if (modalIcon) modalIcon.style.color = iconColor || "";
+    if (modalIcon) /** @type {HTMLElement} */ (modalIcon).style.color = iconColor || "";
 
     modalOverlay.classList.remove("hidden");
     modalConfirm.disabled = false;
     modalCancel.disabled = false;
 
     const focusable = [modalCancel, modalConfirm];
-    const trapTab = (e) => {
+    const trapTab = (/** @type {KeyboardEvent} */ e) => {
       if (e.key !== "Tab") return;
       e.preventDefault();
-      const idx = focusable.indexOf(document.activeElement);
+      const active = /** @type {AppElement|null} */ (document.activeElement);
+      const idx = active ? focusable.indexOf(active) : -1;
       const next = focusable[(idx + (e.shiftKey ? -1 : 1) + 2) % 2];
       next.focus();
     };
@@ -174,6 +193,7 @@ function makeListActions() {
   };
 }
 
+/** @param {string} login */
 async function handleFollowUser(login) {
   const result = await followUser(login);
   if (!result.succeeded) return;
@@ -190,6 +210,7 @@ async function handleFollowUser(login) {
   await persistState();
 }
 
+/** @param {GHUser} user @param {"whitelist"|undefined} [mode] */
 async function handleOpenProfile(user, mode) {
   if (mode === "whitelist") {
     await handleWhitelistToggle(user.login);
@@ -223,6 +244,7 @@ async function handleOpenProfile(user, mode) {
   };
 }
 
+/** @param {string} login */
 async function handleWhitelistToggle(login) {
   if (state.whitelist.has(login)) {
     await removeFromWhitelist(login);
@@ -247,16 +269,17 @@ async function refreshUserData({ silent = false } = {}) {
   }
 
   try {
-    state.user = await api.fetchUser();
-    setUserHeader(state.user);
+    const user = await api.fetchUser();
+    state.user = user;
+    setUserHeader(user);
     if (!silent) ui.setProgress(15);
 
     if (!silent) ui.showLoading(t("loadingFollowing"));
-    state.following = await api.fetchFollowing(state.user.login);
+    state.following = await api.fetchFollowing(user.login);
     if (!silent) ui.setProgress(50);
 
     if (!silent) ui.showLoading(t("loadingFollowers"));
-    state.followers = await api.fetchFollowers(state.user.login);
+    state.followers = await api.fetchFollowers(user.login);
     if (!silent) ui.setProgress(90);
 
     if (!silent) ui.showLoading(t("loadingCalculating"));
@@ -329,11 +352,12 @@ async function refreshUserData({ silent = false } = {}) {
     ui.renderList(state, makeListActions());
     api.persistCache().catch(() => {});
   } catch (e) {
-    if (e.isAuthError) {
+    const err = /** @type {ApiError} */ (e);
+    if (err.isAuthError) {
       ui.showConnectError(t("connectErrorSession"));
       ui.showToken();
     } else if (!silent) {
-      ui.showError(e.message, { onRetry: () => refreshUserData() });
+      ui.showError(err.message, { onRetry: () => refreshUserData() });
     }
     throw e;
   } finally {
@@ -341,9 +365,10 @@ async function refreshUserData({ silent = false } = {}) {
   }
 }
 
+/** @param {string} login @param {{skipSideEffects?:boolean}} [options] */
 async function unfollowUser(login, { skipSideEffects = false } = {}) {
   const item = $("user-list").querySelector(`[data-login="${login}"]`);
-  const button = item?.querySelector("[data-action='unfollow']");
+  const button = /** @type {AppElement|null} */ (item?.querySelector("[data-action='unfollow']"));
   if (button) { button.disabled = true; button.textContent = "..."; }
 
   try {
@@ -371,23 +396,25 @@ async function unfollowUser(login, { skipSideEffects = false } = {}) {
     }
     return { succeeded: true, unfollowable: false };
   } catch (e) {
+    const err = /** @type {ApiError} */ (e);
     if (button) { button.disabled = false; button.textContent = t("actionUnfollow"); }
-    if (e.httpStatus === 403 || e.httpStatus === 404) {
+    if (err.httpStatus === 403 || err.httpStatus === 404) {
       ui.showError(t("errorUnfollowInaccessible", { login }));
-    } else if (e.httpStatus === 429) {
+    } else if (err.httpStatus === 429) {
       ui.showError(t("errorRateLimit"));
-    } else if (e.httpStatus >= 500) {
+    } else if ((err.httpStatus ?? 0) >= 500) {
       ui.showError(t("errorGitHubTemp"));
     } else {
-      ui.showError(t("errorUnfollow", { login, message: e.message }));
+      ui.showError(t("errorUnfollow", { login, message: err.message }));
     }
     return { succeeded: false, unfollowable: false };
   }
 }
 
+/** @param {string} login @param {{skipSideEffects?:boolean}} [options] */
 async function followUser(login, { skipSideEffects = false } = {}) {
   const item = $("user-list").querySelector(`[data-login="${login}"]`);
-  const button = item?.querySelector("[data-action='follow']");
+  const button = /** @type {AppElement|null} */ (item?.querySelector("[data-action='follow']"));
   if (button) { button.disabled = true; button.textContent = "..."; }
 
   try {
@@ -398,7 +425,8 @@ async function followUser(login, { skipSideEffects = false } = {}) {
       try {
         await api.ghFetch(`/user/following/${login}`);
         break;
-      } catch (verifyErr) {
+      } catch (e) {
+        const verifyErr = /** @type {ApiError} */ (e);
         if (verifyErr.httpStatus === 404 && attempt === 0) continue;
         if (verifyErr.httpStatus === 404) {
           await addUnfollowable([login]);
@@ -417,9 +445,10 @@ async function followUser(login, { skipSideEffects = false } = {}) {
     if (!skipSideEffects) ui.removeUserItem(login);
     return { succeeded: true, unfollowable: false };
   } catch (e) {
+    const err = /** @type {ApiError} */ (e);
     if (button) { button.disabled = false; button.textContent = t("actionFollow"); }
 
-    if (e.httpStatus === 403 || e.httpStatus === 404 || e.httpStatus === 422) {
+    if (err.httpStatus === 403 || err.httpStatus === 404 || err.httpStatus === 422) {
       await addUnfollowable([login]);
       if (!skipSideEffects) {
         const userData = state.notFollowingBack.find((u) => u.login === login);
@@ -430,12 +459,13 @@ async function followUser(login, { skipSideEffects = false } = {}) {
       return { succeeded: false, unfollowable: true };
     }
     if (!state.isProcessing) {
-      ui.showError(t("errorFollow", { login, message: e.message }));
+      ui.showError(t("errorFollow", { login, message: err.message }));
     }
     return { succeeded: false, unfollowable: false };
   }
 }
 
+/** @param {{actionType:string,totalCount:number,pendingLogins:string[]}} progress */
 function saveMassActionProgress({ actionType, totalCount, pendingLogins }) {
   return setStorageMulti({ [MASS_ACTION_KEY]: { actionType, totalCount, pendingLogins } });
 }
@@ -444,6 +474,17 @@ function clearMassActionProgress() {
   return removeStorage(MASS_ACTION_KEY);
 }
 
+/**
+ * @param {{
+ * actionType:string,
+ * items:GHUser[],
+ * actionFn:(login:string, options:{skipSideEffects:boolean})=>Promise<{succeeded:boolean,unfollowable:boolean}>,
+ * button:AppElement,
+ * otherButton:AppElement,
+ * processingLabel:string,
+ * idleLabel:string
+ * }} options
+ */
 async function runMassAction({ actionType, items, actionFn, button, otherButton, processingLabel, idleLabel }) {
   if (state.isProcessing) return { succeededLogins: new Set(), attemptedLogins: new Set(), unfollowableLogins: new Set(), done: 0, wasCancelled: false };
   state.isProcessing = true;
@@ -521,6 +562,13 @@ async function handleUnfollowAll() {
   await persistState();
 }
 
+/**
+ * @param {{
+ * attemptedLogins:Set<string>,
+ * succeededLogins:Set<string>,
+ * unfollowableLogins:Set<string>
+ * }} result
+ */
 async function processMassFollowResult({ attemptedLogins, succeededLogins, unfollowableLogins }) {
   if (unfollowableLogins.size) {
     await addUnfollowable([...unfollowableLogins]);
@@ -626,20 +674,26 @@ const TAB_LABELS = {
   "not-following-back": "listLabelNotFollowingBack",
 };
 
+/** @param {Event} event */
 function handleTabClick(event) {
-  const tab = event.currentTarget;
-  setTabSelected(tab.closest(".tabs"), tab);
-  state.activeTab = tab.dataset.tab;
+  const tab = /** @type {HTMLElement} */ (event.currentTarget);
+  const tabs = tab.closest(".tabs");
+  if (tabs) setTabSelected(/** @type {HTMLElement} */ (tabs), tab);
+  const activeTab = tab.dataset.tab;
+  if (activeTab !== "all" && activeTab !== "mutual" && activeTab !== "not-following-back") return;
+  state.activeTab = activeTab;
   state.query = "";
   searchInput.value = "";
   $("list-label").textContent = t(TAB_LABELS[state.activeTab] ?? "");
   ui.renderList(state, makeListActions());
 }
 
+/** @param {Event} event */
 function handleSearchInput(event) {
-  clearTimeout(searchTimeout);
+  if (searchTimeout !== null) clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
-    state.query = event.target.value.trim();
+    const target = /** @type {HTMLInputElement} */ (event.target);
+    state.query = target.value.trim();
     ui.renderList(state, makeListActions());
   }, 200);
 }
@@ -699,6 +753,7 @@ async function handleExport() {
 }
 
 /** @type {Record<string, string>} */
+/** @type {Record<string,string>} */
 const LANG_LABELS = {
   pt: "PT", en: "EN", zh: "中文", es: "ES", hi: "हिन्दी", ar: "العربية",
   fr: "FR", de: "DE", ja: "日本語", ru: "RU", ko: "한국어",
@@ -707,6 +762,7 @@ const LANG_LABELS = {
 
 // ── Language Picker ──
 
+/** @type {Record<string,string>} */
 const LANG_ENGLISH_NAMES = {
   pt: "Portuguese", en: "English", zh: "Chinese", es: "Spanish",
   hi: "Hindi", ar: "Arabic", fr: "French", de: "German",
@@ -727,6 +783,7 @@ function closeLanguagePicker() {
   $("menu-language-label").textContent = t("menuLanguage", { lang: LANG_LABELS[getLocale()] });
 }
 
+/** @param {string} query */
 function renderLanguageList(query) {
   const container = $("lang-picker-list");
   const current = getLocale();
@@ -751,9 +808,11 @@ function renderLanguageList(query) {
         </button>`,
     )
     .join("");
-  container.querySelectorAll(".lang-picker-item").forEach((btn) => {
+  container.querySelectorAll(".lang-picker-item").forEach((element) => {
+    const btn = /** @type {AppElement} */ (element);
     btn.addEventListener("click", async () => {
       const code = btn.dataset.lang;
+      if (!code) return;
       await setLocale(code);
       applyI18nToDOM();
       if (state.user) {
@@ -773,7 +832,7 @@ function bindKeyboardShortcuts() {
   document.addEventListener("keydown", (e) => {
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
-      if (e.key === "Escape") document.activeElement.blur();
+      if (e.key === "Escape") /** @type {HTMLElement|null} */ (document.activeElement)?.blur();
       return;
     }
 
@@ -787,22 +846,24 @@ function bindKeyboardShortcuts() {
     if ($("screen-main").classList.contains("hidden")) return;
 
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      const tab = e.target.closest("[role='tab']");
+      const target = /** @type {Element|null} */ (e.target);
+      const tab = target?.closest("[role='tab']");
       if (tab) {
         e.preventDefault();
         const tablist = tab.closest("[role='tablist']");
+        if (!tablist) return;
         const tabs = [...tablist.querySelectorAll("[role='tab']")];
         const idx = tabs.indexOf(tab);
-        const next = tabs[(idx + (e.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length];
+        const next = /** @type {HTMLElement} */ (tabs[(idx + (e.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length]);
         next.click();
         next.focus();
         return;
       }
     }
 
-    if (e.key === "1") document.querySelector('.tab[data-tab="all"]')?.click();
-    else if (e.key === "2") document.querySelector('.tab[data-tab="not-following-back"]')?.click();
-    else if (e.key === "3") document.querySelector('.tab[data-tab="mutual"]')?.click();
+    if (e.key === "1") /** @type {HTMLElement|null} */ (document.querySelector('.tab[data-tab="all"]'))?.click();
+    else if (e.key === "2") /** @type {HTMLElement|null} */ (document.querySelector('.tab[data-tab="not-following-back"]'))?.click();
+    else if (e.key === "3") /** @type {HTMLElement|null} */ (document.querySelector('.tab[data-tab="mutual"]'))?.click();
     else if (e.key === "/") { e.preventDefault(); searchInput.focus(); }
     else if (e.key === "h" || e.key === "H") $("nav-tab-history")?.click();
     else if (e.key === "w" || e.key === "W") $("nav-tab-whitelist")?.click();
@@ -837,12 +898,13 @@ async function handleConnect() {
     ui.showMain();
     await refreshUserData();
   } catch (e) {
+    const err = /** @type {ApiError} */ (e);
     state.token = null;
-    if (e.isAuthError) {
+    if (err.isAuthError) {
       ui.showConnectError(t("connectErrorExpired"));
       ui.showToken();
     } else {
-      ui.showConnectError(e.message);
+      ui.showConnectError(err.message);
     }
   } finally {
     btnConnect.disabled = false;
@@ -865,6 +927,7 @@ function closeMenu() {
   $("menu-overlay").classList.add("hidden");
 }
 
+/** @type {string|null} */
 let devPanelActiveId = null;
 
 async function openDevPanel() {
@@ -897,9 +960,11 @@ async function renderDevScenarios() {
     </button>
   `).join("");
 
-  container.querySelectorAll(".dev-scenario").forEach((btn) => {
+  container.querySelectorAll(".dev-scenario").forEach((element) => {
+    const btn = /** @type {AppElement} */ (element);
     btn.addEventListener("click", () => {
       const id = btn.dataset.id;
+      if (!id) return;
       const newId = devPanelActiveId === id ? null : id;
       devPanelActiveId = newId;
       const config = newId
@@ -960,7 +1025,8 @@ function bindEventListeners() {
   // Language picker
   $("lang-picker-close").addEventListener("click", closeLanguagePicker);
   $("lang-picker-search").addEventListener("input", (e) => {
-    renderLanguageList(e.target.value);
+    const target = /** @type {HTMLInputElement} */ (e.target);
+    renderLanguageList(target.value);
   });
 
   $("menu-refresh").addEventListener("click", () => { closeMenu(); handleRefresh(); });
@@ -968,7 +1034,7 @@ function bindEventListeners() {
   $("menu-import").addEventListener("click", () => {
     closeMenu();
     if (chrome?.tabs?.create && chrome.runtime?.getURL) {
-      chrome.tabs.create({ url: chrome.runtime.getURL("import.html") });
+      chrome.tabs.create({ url: chrome.runtime.getURL("src/import/import.html") });
     }
   });
   $("menu-report")?.addEventListener("click", () => closeMenu());
@@ -1051,13 +1117,14 @@ async function init() {
     await refreshUserData({ silent: !!cached });
     resumePendingMassAction().catch(() => {});
   } catch (e) {
+    const err = /** @type {ApiError} */ (e);
     state.token = null;
-    if (e.isAuthError) {
+    if (err.isAuthError) {
       ui.showConnectError(t("connectErrorTokenExpired"));
       ui.showToken();
     } else {
       ui.showMain();
-      ui.showError(e.message, { onRetry: () => init() });
+      ui.showError(err.message, { onRetry: () => init() });
     }
   }
 }

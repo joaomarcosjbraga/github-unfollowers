@@ -91,7 +91,7 @@
 1. Clone o repositório:
 
    ```bash
-   git clone https://github.com/joaomjbraga/github-unfollowers.git
+   git clone https://github.com/byjoaomjbraga/github-unfollowers.git
    ```
 
 2. Abra `chrome://extensions` no Chrome
@@ -147,12 +147,15 @@
 
 ```
 github-unfollowers/
-├── popup.html              Interface HTML
-├── popup.css               Estilos e tema dark/light
-├── import.html             Página dedicada de importação (aba separada)
 ├── manifest.json           Configuração da extensão (MV3)
 ├── src/
-│   ├── main.js             Bootstrap (importa app.js)
+│   ├── popup/
+│   │   ├── popup.html      Interface principal
+│   │   ├── popup.css       Estilos e tema dark/light
+│   │   └── main.js         Bootstrap do popup
+│   ├── import/
+│   │   ├── import.html     Página dedicada de importação
+│   │   └── import.js       Lógica da página de importação
 │   ├── app.js              Lógica principal, eventos, follow/unfollow
 │   ├── api.js              GitHub REST API com retry, rate-limit, ETag cache
 │   ├── ui.js               Renderização, histórico, whitelist, virtual scroll
@@ -164,7 +167,6 @@ github-unfollowers/
 │   ├── dom.js              Helpers $() e $$()
 │   ├── history.js          Histórico de eventos (30 dias)
 │   ├── i18n.js             Internacionalização (16 idiomas)
-│   ├── import.js           Lógica da página de importação
 │   ├── theme.js            Gerenciamento de tema dark/light
 │   ├── whitelist.js        Gerenciamento da whitelist
 │   ├── utils.js            Funções utilitárias
