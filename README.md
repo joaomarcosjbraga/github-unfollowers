@@ -122,10 +122,10 @@
 
 O backend está no repositório separado [`unfollowers-api`](../unfollowers-api), usa apenas módulos nativos do Node.js (20.6 ou superior) e deve ser clonado ao lado deste projeto. Para executá-lo localmente:
 
-1. Crie uma OAuth App nas configurações do GitHub. Configure o callback como `http://localhost:3000/auth/callback` para desenvolvimento.
+1. Crie uma OAuth App nas configurações do GitHub. Use `http://localhost:3000/auth/callback` no desenvolvimento e `https://unfollowers-api-icys.onrender.com/auth/callback` em produção.
 2. Copie `../unfollowers-api/.env.example` para `../unfollowers-api/.env`. Preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `EXTENSION_IDS`. O ID da extensão aparece em `chrome://extensions` com o modo de desenvolvedor ativo.
 3. Execute `cd ../unfollowers-api && npm run start:local`.
-4. Para apontar a extensão ao backend local, mantenha `OAUTH_BACKEND_URL` em `src/constants.js` como `http://localhost:3000`. Para publicar, use uma URL HTTPS, atualize essa constante e a permissão de host em `manifest.json`, configure `PUBLIC_BASE_URL` e permita o ID publicado em `EXTENSION_IDS`.
+4. Para desenvolvimento local, configure `OAUTH_BACKEND_URL` em `src/constants.js` como `http://localhost:3000` e permita `http://localhost:3000/*` em `manifest.json`. Para produção, a extensão usa `https://unfollowers-api-icys.onrender.com`; configure a mesma origem em `PUBLIC_BASE_URL` no Render e permita o ID publicado em `EXTENSION_IDS`.
 
 O client secret fica exclusivamente no ambiente do backend. Não o coloque na extensão, no Git ou em tickets. A extensão usa PKCE, estado aleatório e um ticket de uso único; o backend mantém apenas o código OAuth temporariamente em memória. As chamadas subsequentes à API do GitHub continuam sendo feitas diretamente pela extensão. O login OAuth só estará disponível para usuários após o backend ser hospedado e a URL HTTPS ser configurada na extensão.
 
@@ -172,7 +172,7 @@ github-unfollowers/
 │   ├── api.js              GitHub REST API com retry, rate-limit, ETag cache
 │   ├── oauth.js            Login OAuth com PKCE
 │   ├── ui.js               Renderização, histórico, whitelist, virtual scroll
-│   ├── background.js       Service worker — detecta mudanças em segundo plano
+│   ├── background.js       Service worker — autenticação OAuth, ações em massa e detecção de mudanças
 │   ├── store.js            Estado global compartilhado
 │   ├── storage.js          Wrapper tipado para chrome.storage.local
 │   ├── cache.js            Cache ETag por página

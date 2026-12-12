@@ -169,9 +169,30 @@
         <div class="list-header">
           <span class="list-header-left" id="list-label" data-i18n="listLabelUnfollowers">Não te seguem de volta</span>
           <div class="list-header-actions">
-            <button class="btn btn-ghost hidden" id="btn-cancel-mass" type="button" data-i18n="btnCancel">Cancelar</button>
             <button class="follow-all-btn hidden" id="btn-follow-all" data-i18n="btnFollowAll">Seguir todos</button>
             <button class="unfollow-all-btn" id="btn-unfollow-all" data-i18n="btnUnfollowAll">Parar de seguir todos</button>
+          </div>
+        </div>
+
+        <div id="mass-progress" class="mass-progress hidden">
+          <div class="mass-progress-top">
+            <div class="mass-progress-summary" aria-live="polite">
+              <span class="mass-progress-indicator" aria-hidden="true"></span>
+              <span id="mass-progress-label" class="mass-progress-label"></span>
+              <span id="mass-progress-count" class="mass-progress-count"></span>
+            </div>
+            <button class="btn btn-ghost mass-progress-cancel" id="btn-cancel-mass" type="button" data-i18n="btnCancel">Cancelar</button>
+          </div>
+          <div
+            id="mass-progress-track"
+            class="mass-progress-track"
+            role="progressbar"
+            aria-labelledby="mass-progress-label"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div id="mass-progress-fill" class="mass-progress-fill"></div>
           </div>
         </div>
 

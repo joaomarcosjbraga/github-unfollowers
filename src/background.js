@@ -1,10 +1,20 @@
 import { STORAGE_KEYS, GITHUB_API, BG_ALARM_INTERVAL_MINUTES, PAGE_SIZE } from "./constants.js";
-import { getStorage, setStorageMulti } from "./storage.js";
-import { computeRelationshipLists } from "./utils.js";
+import { getStorage, setStorage, setStorageMulti } from "./storage.js";
+import { computeRelationshipLists, sleep } from "./utils.js";
 import { mockFetch } from "./dev.js";
 import { initI18n, t } from "./i18n.js";
+import { state } from "./store.js";
+import { getRateLimitDelay, ghFetch } from "./api.js";
+import { addEvent } from "./history.js";
+import { connectWithGitHub } from "./oauth.js";
 
 const { snapshots: SNAP, pending: PEND, cachedLists, token: TOKEN_KEY } = STORAGE_KEYS;
+const MASS_ACTION_KEY = STORAGE_KEYS.massActionProgress;
+const MASS_ACTION_ALARM = "mass_action_resume";
+let massActionRunnerActive = false;
+let massActionRunnerRestartRequested = false;
+let massActionCancelRequested = false;
+let oauthLoginInProgress = false;
 
 initI18n();
 
@@ -12,14 +22,24 @@ chrome.runtime.onInstalled.addListener(setupAlarm);
 chrome.runtime.onStartup.addListener(setupAlarm);
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "bg_check") checkForChanges().catch(console.error);
+  if (alarm.name === MASS_ACTION_ALARM) runPersistedMassAction().catch(console.error);
+});
+chrome.runtime.onMessage.addListener(handleExtensionMessage);
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local" || !changes[TOKEN_KEY] || changes[TOKEN_KEY].newValue !== undefined) return;
+  cancelMassAction().catch(console.error);
 });
 
 function setupAlarm() {
   chrome.alarms.create("bg_check", { periodInMinutes: BG_ALARM_INTERVAL_MINUTES });
   checkForChanges().catch(console.error);
+  recoverMassAction().catch(console.error);
 }
 
 async function checkForChanges() {
+  const massAction = await getStorage(MASS_ACTION_KEY);
+  if (massAction?.status === "running") return;
+
   const token = await getStorage(TOKEN_KEY);
   if (!token) return;
 
@@ -97,6 +117,9 @@ async function checkForChanges() {
     writes[PEND.notFollowingBack] = [...pendN];
     writes[PEND.mutuals] = [...pendM];
   }
+
+  const activeMassAction = await getStorage(MASS_ACTION_KEY);
+  if (activeMassAction?.status === "running") return;
 
   await setStorageMulti(writes);
 
@@ -184,4 +207,343 @@ function buildHeaders(token) {
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
   };
+}
+
+function handleExtensionMessage(message, sender, sendResponse) {
+  if (sender.id !== chrome.runtime.id || typeof message?.type !== "string") return false;
+
+  const respond = (promise) => {
+    promise.then(sendResponse).catch((error) => {
+      console.error("Extension request failed:", error);
+      sendResponse({
+        ok: false,
+        error: error.message || "Extension request failed.",
+        oauthStage: error.oauthStage,
+        httpStatus: error.httpStatus,
+      });
+    });
+    return true;
+  };
+
+  if (message.type === "oauth-login") return respond(startOAuthLogin());
+  if (!message.type.startsWith("mass-action-")) return false;
+  if (message.type === "mass-action-start") {
+    return respond(startMassAction(message.actionType, message.pendingLogins));
+  }
+  if (message.type === "mass-action-cancel") {
+    return respond(cancelMassAction());
+  }
+  if (message.type === "mass-action-get" || message.type === "mass-action-resume") {
+    return respond(recoverMassAction());
+  }
+  return false;
+}
+
+async function startOAuthLogin() {
+  if (oauthLoginInProgress) return { ok: false };
+  oauthLoginInProgress = true;
+
+  try {
+    const token = await connectWithGitHub();
+    state.token = token;
+    let user;
+    try {
+      user = await ghFetch("/user");
+    } catch (error) {
+      error.oauthStage = "github_user";
+      throw error;
+    }
+    if (!user || typeof user.login !== "string") {
+      const error = new Error(t("oauthConnectError"));
+      error.oauthStage = "github_user";
+      throw error;
+    }
+    await setStorage(TOKEN_KEY, token);
+    return { ok: true, user };
+  } catch (error) {
+    state.token = null;
+    throw error;
+  } finally {
+    oauthLoginInProgress = false;
+  }
+}
+
+async function startMassAction(actionType, pendingLogins) {
+  if (actionType !== "follow" && actionType !== "unfollow") {
+    return { ok: false, error: "Invalid mass action." };
+  }
+  if (!Array.isArray(pendingLogins)) {
+    return { ok: false, error: "Invalid user list." };
+  }
+
+  const logins = [...new Set(pendingLogins.filter(
+    (login) => typeof login === "string" && /^[a-zA-Z0-9-]{1,39}$/.test(login),
+  ))];
+  if (!logins.length) return { ok: false, error: "There are no users to process." };
+
+  const existing = await getStorage(MASS_ACTION_KEY);
+  if (existing?.status === "running") {
+    return { ok: false, error: "A mass action is already running." };
+  }
+
+  const token = await getStorage(TOKEN_KEY);
+  if (!token) return { ok: false, error: "Connect your GitHub account before starting." };
+
+  const job = {
+    actionType,
+    totalCount: logins.length,
+    pendingLogins: logins,
+    processedCount: 0,
+    succeededLogins: [],
+    attemptedLogins: [],
+    unfollowableLogins: [],
+    failedLogins: [],
+    failures: [],
+    cancelRequested: false,
+    currentLogin: null,
+    nextAttemptAt: null,
+    status: "running",
+    updatedAt: Date.now(),
+  };
+  massActionCancelRequested = false;
+  await setStorage(MASS_ACTION_KEY, job);
+  chrome.alarms.create(MASS_ACTION_ALARM, { periodInMinutes: 1 });
+  if (massActionRunnerActive) {
+    massActionRunnerRestartRequested = true;
+  } else {
+    runPersistedMassAction().catch(console.error);
+  }
+  return { ok: true, job };
+}
+
+async function cancelMassAction() {
+  const job = await getStorage(MASS_ACTION_KEY);
+  if (!job || job.status !== "running") return { ok: false };
+  massActionCancelRequested = true;
+  await setStorage(MASS_ACTION_KEY, { ...job, cancelRequested: true, updatedAt: Date.now() });
+  return { ok: true };
+}
+
+async function recoverMassAction() {
+  const job = await getStorage(MASS_ACTION_KEY);
+  if (job?.status === "running") {
+    chrome.alarms.create(MASS_ACTION_ALARM, { periodInMinutes: 1 });
+    runPersistedMassAction().catch(console.error);
+  }
+  return { ok: true, job };
+}
+
+async function runPersistedMassAction() {
+  if (massActionRunnerActive) return;
+  massActionRunnerActive = true;
+
+  try {
+    state.token = await getStorage(TOKEN_KEY);
+    if (!state.token) {
+      const job = await getStorage(MASS_ACTION_KEY);
+      if (job?.status === "running") {
+        await setStorage(MASS_ACTION_KEY, { ...job, status: "failed", failureReason: "auth", updatedAt: Date.now() });
+      }
+      chrome.alarms.clear(MASS_ACTION_ALARM);
+      return;
+    }
+
+    while (true) {
+      const job = await getStorage(MASS_ACTION_KEY);
+      if (!job || job.status !== "running") break;
+
+      if ((job.cancelRequested || massActionCancelRequested) && job.pendingLogins.length && !job.currentLogin) {
+        await setStorage(MASS_ACTION_KEY, {
+          ...job,
+          currentLogin: null,
+          nextAttemptAt: null,
+          cancelRequested: true,
+          status: "cancelled",
+          updatedAt: Date.now(),
+        });
+        chrome.alarms.clear(MASS_ACTION_ALARM);
+        massActionCancelRequested = false;
+        break;
+      }
+
+      if (!job.pendingLogins.length) {
+        await setStorage(MASS_ACTION_KEY, {
+          ...job,
+          currentLogin: null,
+          nextAttemptAt: null,
+          status: "completed",
+          updatedAt: Date.now(),
+        });
+        chrome.alarms.clear(MASS_ACTION_ALARM);
+        break;
+      }
+
+      const waitMs = Math.max(0, (job.nextAttemptAt || 0) - Date.now());
+      if (waitMs > 0) {
+        await sleep(waitMs);
+        continue;
+      }
+
+      const login = job.pendingLogins[0];
+      await setStorage(MASS_ACTION_KEY, {
+        ...job,
+        currentLogin: login,
+        nextAttemptAt: null,
+        updatedAt: Date.now(),
+      });
+
+      const result = await performMassAction(job.actionType, login);
+      const actionJob = await getStorage(MASS_ACTION_KEY);
+      if (!actionJob || actionJob.status !== "running") break;
+
+      if (result.fatal) {
+        await setStorage(MASS_ACTION_KEY, {
+          ...actionJob,
+          currentLogin: null,
+          nextAttemptAt: null,
+          status: "failed",
+          failureReason: "auth",
+          updatedAt: Date.now(),
+        });
+        chrome.alarms.clear(MASS_ACTION_ALARM);
+        massActionCancelRequested = false;
+        break;
+      }
+
+      await persistMassActionOutcome(job.actionType, login, result);
+      const latest = await getStorage(MASS_ACTION_KEY);
+      if (!latest || latest.status !== "running") break;
+
+      const updatedJob = {
+        ...latest,
+        pendingLogins: latest.pendingLogins.slice(1),
+        processedCount: (latest.processedCount || 0) + 1,
+        attemptedLogins: [...new Set([...(latest.attemptedLogins || []), login])],
+        succeededLogins: result.succeeded
+          ? [...new Set([...(latest.succeededLogins || []), login])]
+          : latest.succeededLogins || [],
+        unfollowableLogins: result.unfollowable
+          ? [...new Set([...(latest.unfollowableLogins || []), login])]
+          : latest.unfollowableLogins || [],
+        failedLogins: !result.succeeded && !result.unfollowable
+          ? [...new Set([...(latest.failedLogins || []), login])]
+          : latest.failedLogins || [],
+        failures: !result.succeeded && !result.unfollowable
+          ? [
+            ...(latest.failures || []).filter((failure) => failure.login !== login),
+            { login, httpStatus: result.httpStatus || 0, message: result.message || "" },
+          ]
+          : latest.failures || [],
+        currentLogin: null,
+        cancelRequested: latest.cancelRequested || massActionCancelRequested,
+        updatedAt: Date.now(),
+      };
+
+      if (updatedJob.pendingLogins.length && !updatedJob.cancelRequested) {
+        const delay = Math.max(getRateLimitDelay(), 200);
+        updatedJob.nextAttemptAt = Date.now() + delay;
+      } else {
+        updatedJob.nextAttemptAt = null;
+      }
+      await setStorage(MASS_ACTION_KEY, updatedJob);
+
+      if (updatedJob.nextAttemptAt) await sleep(Math.max(0, updatedJob.nextAttemptAt - Date.now()));
+    }
+  } catch (error) {
+    console.error("Mass action runner failed:", error);
+  } finally {
+    massActionRunnerActive = false;
+    if (massActionRunnerRestartRequested) {
+      massActionRunnerRestartRequested = false;
+      runPersistedMassAction().catch(console.error);
+    }
+  }
+}
+
+async function performMassAction(actionType, login) {
+  const path = `/user/following/${encodeURIComponent(login)}`;
+
+  if (actionType === "unfollow") {
+    try {
+      await ghFetch(path, "DELETE");
+      return { succeeded: true, unfollowable: false };
+    } catch (error) {
+      if (error.httpStatus === 401) {
+        return { succeeded: false, unfollowable: false, fatal: true };
+      }
+      if (error.httpStatus === 404) return { succeeded: true, unfollowable: false };
+      return { succeeded: false, unfollowable: false, httpStatus: error.httpStatus, message: error.message };
+    }
+  }
+
+  try {
+    await ghFetch(path, "PUT");
+  } catch (error) {
+    if (error.httpStatus === 401) return { succeeded: false, unfollowable: false, fatal: true };
+    return {
+      succeeded: false,
+      unfollowable: [403, 404, 422].includes(error.httpStatus),
+      httpStatus: error.httpStatus,
+      message: error.message,
+    };
+  }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await sleep(1500);
+    try {
+      await ghFetch(path);
+      break;
+    } catch (error) {
+      if (error.httpStatus === 401) return { succeeded: false, unfollowable: false, fatal: true };
+      if (error.httpStatus === 404 && attempt === 0) continue;
+      if (error.httpStatus === 404) return { succeeded: false, unfollowable: true };
+      break;
+    }
+  }
+
+  return { succeeded: true, unfollowable: false };
+}
+
+async function persistMassActionOutcome(actionType, login, result) {
+  const cached = await getStorage(cachedLists);
+  const lists = {
+    following: Array.isArray(cached?.following) ? cached.following : [],
+    followers: Array.isArray(cached?.followers) ? cached.followers : [],
+    unfollowers: Array.isArray(cached?.unfollowers) ? cached.unfollowers : [],
+    notFollowingBack: Array.isArray(cached?.notFollowingBack) ? cached.notFollowingBack : [],
+    mutuals: Array.isArray(cached?.mutuals) ? cached.mutuals : [],
+  };
+  const user = (
+    actionType === "follow"
+      ? lists.notFollowingBack.find((item) => item.login === login)
+      : lists.following.find((item) => item.login === login)
+  ) || lists.unfollowers.find((item) => item.login === login) || { login, avatar_url: "" };
+
+  if (result.succeeded && actionType === "follow") {
+    lists.following = addUniqueUser(lists.following, user);
+    lists.mutuals = addUniqueUser(lists.mutuals, user);
+    lists.notFollowingBack = lists.notFollowingBack.filter((item) => item.login !== login);
+    await addEvent({ type: "followed", login, avatar_url: user.avatar_url || "" });
+  } else if (result.succeeded) {
+    const follower = lists.followers.find((item) => item.login === login);
+    lists.following = lists.following.filter((item) => item.login !== login);
+    lists.unfollowers = lists.unfollowers.filter((item) => item.login !== login);
+    lists.mutuals = lists.mutuals.filter((item) => item.login !== login);
+    if (follower) lists.notFollowingBack = addUniqueUser(lists.notFollowingBack, follower);
+    await addEvent({ type: "unfollowed", login, avatar_url: user.avatar_url || "" });
+  } else if (result.unfollowable) {
+    const raw = await getStorage(STORAGE_KEYS.unfollowableLogins);
+    const unfollowable = new Set(Array.isArray(raw) ? raw : []);
+    unfollowable.add(login);
+    await setStorage(STORAGE_KEYS.unfollowableLogins, [...unfollowable]);
+    await addEvent({ type: "unfollowable", login, avatar_url: user.avatar_url || "" });
+  }
+
+  if (result.succeeded) {
+    await setStorage(cachedLists, { ...lists, ts: Date.now() });
+  }
+}
+
+function addUniqueUser(users, user) {
+  return users.some((item) => item.login === user.login) ? users : [...users, user];
 }

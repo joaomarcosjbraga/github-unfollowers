@@ -10,7 +10,6 @@ import { loadWhitelist, addToWhitelist, removeFromWhitelist, WHITELIST_STORAGE_K
 import { initTheme, toggleTheme, applyTheme, saveTheme } from "./theme.js";
 import { getConfig, setConfig, getScenarios } from "./dev.js";
 import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
-import { connectWithGitHub } from "./oauth.js";
 
 /** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
 
@@ -25,6 +24,11 @@ const searchInput = $("search-input");
 const btnUnfollowAll = $("btn-unfollow-all");
 const btnFollowAll = $("btn-follow-all");
 const btnCancelMass = $("btn-cancel-mass");
+const massProgress = $("mass-progress");
+const massProgressLabel = $("mass-progress-label");
+const massProgressCount = $("mass-progress-count");
+const massProgressTrack = $("mass-progress-track");
+const massProgressFill = $("mass-progress-fill");
 const modalOverlay = $("modal-overlay");
 const modalConfirm = $("modal-confirm");
 const modalCancel = $("modal-cancel");
@@ -40,6 +44,8 @@ let currentTheme = "dark";
 let refreshTimer = null;
 /** @type {number|null} */
 let searchTimeout = null;
+let oauthLoginCompletion = null;
+let oauthLoginCompletedToken = null;
 
 function clearAutoRefresh() {
   if (refreshTimer !== null) { clearInterval(refreshTimer); refreshTimer = null; }
@@ -468,75 +474,149 @@ async function followUser(login, { skipSideEffects = false } = {}) {
   }
 }
 
-/** @param {{actionType:string,totalCount:number,pendingLogins:string[]}} progress */
-function saveMassActionProgress({ actionType, totalCount, pendingLogins }) {
-  return setStorageMulti({ [MASS_ACTION_KEY]: { actionType, totalCount, pendingLogins } });
-}
-
 function clearMassActionProgress() {
   return removeStorage(MASS_ACTION_KEY);
 }
 
-/**
- * @param {{
- * actionType:string,
- * items:GHUser[],
- * actionFn:(login:string, options:{skipSideEffects:boolean})=>Promise<{succeeded:boolean,unfollowable:boolean}>,
- * button:AppElement,
- * otherButton:AppElement,
- * processingLabel:string,
- * idleLabel:string
- * }} options
- */
-async function runMassAction({ actionType, items, actionFn, button, otherButton, processingLabel, idleLabel }) {
-  if (state.isProcessing) return { succeededLogins: new Set(), attemptedLogins: new Set(), unfollowableLogins: new Set(), done: 0, wasCancelled: false };
-  state.isProcessing = true;
-  state.cancelMassAction = false;
+let massProgressHideTimer = null;
+let massActionFailureNoticeKey = null;
 
-  const totalCount = items.length;
-  let done = 0;
-  const succeededLogins = new Set();
-  const attemptedLogins = new Set();
-  const unfollowableLogins = new Set();
+function sendBackgroundMessage(message) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(message, (response) => {
+      if (chrome.runtime.lastError) return reject(chrome.runtime.lastError);
+      resolve(response);
+    });
+  });
+}
 
-  button.disabled = true;
-  otherButton.disabled = true;
-  btnCancelMass.classList.remove("hidden");
-  btnCancelMass.disabled = false;
-  btnCancelMass.textContent = t("btnCancel");
-  button.textContent = `${processingLabel} (${done}/${totalCount})`;
+async function startMassActionInBackground(actionType, items) {
+  try {
+    const response = await sendBackgroundMessage({
+      type: "mass-action-start",
+      actionType,
+      pendingLogins: items.map((user) => user.login),
+    });
+    if (!response?.ok) {
+      console.error("Could not start mass action:", response?.error);
+      ui.showError(t("apiNetworkError"));
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Could not contact the background worker:", error);
+    ui.showError(t("apiNetworkError"));
+    return false;
+  }
+}
 
-  await saveMassActionProgress({ actionType, totalCount, pendingLogins: items.map((u) => u.login) }).catch(() => {});
+async function syncMassActionProgress(progress) {
+  if (!progress) {
+    if (massProgressHideTimer !== null) {
+      clearTimeout(massProgressHideTimer);
+      massProgressHideTimer = null;
+    }
+    state.isProcessing = false;
+    massProgress.classList.add("hidden");
+    btnFollowAll.disabled = false;
+    btnUnfollowAll.disabled = false;
+    btnCancelMass.disabled = false;
+    return;
+  }
+  if (!progress.status) return;
 
-  for (let i = 0; i < items.length; i++) {
-    if (state.cancelMassAction) break;
-    const user = items[i];
-    attemptedLogins.add(user.login);
-    const result = await actionFn(user.login, { skipSideEffects: true });
-    if (state.cancelMassAction) break;
-    if (result.succeeded) { done++; succeededLogins.add(user.login); }
-    else if (result.unfollowable) { unfollowableLogins.add(user.login); }
-    button.textContent = `${processingLabel} (${done}/${totalCount})`;
-    await saveMassActionProgress({ actionType, totalCount, pendingLogins: items.slice(i + 1).map((u) => u.login) }).catch(() => {});
-    if (state.cancelMassAction) break;
-    await sleep(Math.max(api.getRateLimitDelay(), 200));
+  if (progress.status === "running") {
+    massActionFailureNoticeKey = null;
+    if (massProgressHideTimer !== null) {
+      clearTimeout(massProgressHideTimer);
+      massProgressHideTimer = null;
+    }
+    state.isProcessing = true;
+    const button = progress.actionType === "follow" ? btnFollowAll : btnUnfollowAll;
+    button.classList.add("hidden");
+    btnFollowAll.disabled = true;
+    btnUnfollowAll.disabled = true;
+    massProgress.classList.remove("hidden");
+    btnCancelMass.disabled = !!progress.cancelRequested;
+    btnCancelMass.textContent = t("btnCancel");
+    massProgressLabel.textContent = progress.cancelRequested ? t("cancellingLabel") : t("processingLabel");
+    const total = Math.max(0, progress.totalCount || 0);
+    const completed = Math.min(total, Math.max(0, progress.processedCount || 0));
+    const percentage = total ? Math.round((completed / total) * 100) : 0;
+    massProgressCount.textContent = `${completed}/${total}`;
+    massProgressFill.style.width = `${percentage}%`;
+    massProgressTrack.setAttribute("aria-valuenow", String(percentage));
+    massProgressTrack.setAttribute("aria-valuetext", `${completed}/${total}`);
+    return;
   }
 
-  const wasCancelled = state.cancelMassAction && done < totalCount;
+  if (!["completed", "cancelled", "failed"].includes(progress.status)) return;
   state.isProcessing = false;
-  state.cancelMassAction = false;
-  otherButton.disabled = false;
-  btnCancelMass.classList.add("hidden");
-  await clearMassActionProgress().catch(() => {});
 
-  if (wasCancelled) {
-    button.textContent = t("cancelledLabel", { done, total: totalCount });
-    await sleep(1500);
+  const cached = await getStorage(CACHED_LISTS_KEY);
+  if (cached) {
+    Object.assign(state, {
+      following: cached.following || [],
+      followers: cached.followers || [],
+      unfollowers: cached.unfollowers || [],
+      notFollowingBack: cached.notFollowingBack || [],
+      mutuals: cached.mutuals || [],
+    });
+    await loadUnfollowable();
+    ui.updateStats(state);
+    ui.renderList(state, makeListActions());
   }
-  button.disabled = false;
-  button.textContent = idleLabel;
+  const currentProgress = await getStorage(MASS_ACTION_KEY);
+  if (currentProgress && (
+    currentProgress.status !== progress.status ||
+    currentProgress.updatedAt > (progress.updatedAt || 0)
+  )) {
+    await syncMassActionProgress(currentProgress);
+    return;
+  }
 
-  return { succeededLogins, attemptedLogins, unfollowableLogins, done, wasCancelled };
+  const total = Math.max(0, progress.totalCount || 0);
+  const completed = Math.min(total, Math.max(0, progress.processedCount || 0));
+  const percentage = total ? Math.round((completed / total) * 100) : 0;
+  massProgress.classList.remove("hidden");
+  btnFollowAll.disabled = false;
+  btnUnfollowAll.disabled = false;
+  btnCancelMass.disabled = true;
+  massProgressLabel.textContent = progress.status === "cancelled"
+    ? t("cancelledLabel", { done: progress.succeededLogins?.length || 0, total })
+    : progress.status === "failed"
+      ? t(progress.failureReason === "auth" ? "connectErrorSession" : "apiNetworkError")
+      : t("processingLabel");
+  const firstFailure = progress.failures?.[0];
+  if (firstFailure) {
+    const noticeKey = `${progress.updatedAt}:${firstFailure.login}`;
+    if (noticeKey !== massActionFailureNoticeKey) {
+      massActionFailureNoticeKey = noticeKey;
+      const message = progress.actionType === "unfollow"
+        ? firstFailure.httpStatus === 403 || firstFailure.httpStatus === 404
+          ? t("errorUnfollowInaccessible", { login: firstFailure.login })
+          : firstFailure.httpStatus === 429
+            ? t("errorRateLimit")
+            : firstFailure.httpStatus >= 500
+              ? t("errorGitHubTemp")
+              : t("errorUnfollow", { login: firstFailure.login, message: firstFailure.message || t("apiNetworkError") })
+        : t("errorFollow", { login: firstFailure.login, message: firstFailure.message || t("apiNetworkError") });
+      ui.showToast(message, { type: "error", duration: 5000 });
+    }
+  }
+  massProgressCount.textContent = `${completed}/${total}`;
+  massProgressFill.style.width = `${percentage}%`;
+  massProgressTrack.setAttribute("aria-valuenow", String(percentage));
+  massProgressTrack.setAttribute("aria-valuetext", `${completed}/${total}`);
+
+  if (massProgressHideTimer !== null) clearTimeout(massProgressHideTimer);
+  massProgressHideTimer = window.setTimeout(() => {
+    massProgress.classList.add("hidden");
+    massProgressFill.style.width = "0%";
+    massProgressTrack.setAttribute("aria-valuenow", "0");
+    massProgressTrack.removeAttribute("aria-valuetext");
+    massProgressHideTimer = null;
+  }, 1500);
 }
 
 async function handleUnfollowAll() {
@@ -548,6 +628,7 @@ async function handleUnfollowAll() {
     title: t("modalTitleUnfollow"),
     message: tHtml("modalTextUnfollow", { count: toUnfollow.length }),
     confirmText: t("modalConfirmUnfollow"),
+    confirmClass: "btn-danger",
     iconColor: "var(--danger-hover)",
   });
   if (!confirmed) {
@@ -555,42 +636,7 @@ async function handleUnfollowAll() {
     return;
   }
   state.isProcessing = false;
-  await runMassAction({
-    actionType: "unfollow", items: toUnfollow, actionFn: unfollowUser,
-    button: btnUnfollowAll, otherButton: btnFollowAll,
-    processingLabel: t("processingLabel"), idleLabel: t("btnUnfollowAll"),
-  });
-  ui.updateStats(state);
-  ui.renderList(state, makeListActions());
-  await persistState();
-}
-
-/**
- * @param {{
- * attemptedLogins:Set<string>,
- * succeededLogins:Set<string>,
- * unfollowableLogins:Set<string>
- * }} result
- */
-async function processMassFollowResult({ attemptedLogins, succeededLogins, unfollowableLogins }) {
-  if (unfollowableLogins.size) {
-    await addUnfollowable([...unfollowableLogins]);
-    for (const login of unfollowableLogins) {
-      const userData = state.notFollowingBack.find((u) => u.login === login);
-      if (userData) await addEvent({ type: "unfollowable", login: userData.login, avatar_url: userData.avatar_url });
-    }
-  }
-
-  const confirmedUsers = state.notFollowingBack.filter((u) => succeededLogins.has(u.login));
-  for (const userData of confirmedUsers) {
-    state.following = [...state.following, userData];
-    state.mutuals = [...state.mutuals, userData];
-    await addEvent({ type: "followed", login: userData.login, avatar_url: userData.avatar_url });
-  }
-  state.notFollowingBack = state.notFollowingBack.filter((u) => !succeededLogins.has(u.login));
-  ui.updateStats(state);
-  ui.renderList(state, makeListActions());
-  await persistState();
+  await startMassActionInBackground("unfollow", toUnfollow);
 }
 
 async function handleFollowAll() {
@@ -610,18 +656,27 @@ async function handleFollowAll() {
   }
 
   state.isProcessing = false;
-  const { succeededLogins, attemptedLogins, unfollowableLogins } = await runMassAction({
-    actionType: "follow", items: followable, actionFn: followUser,
-    button: btnFollowAll, otherButton: btnUnfollowAll,
-    processingLabel: t("processingLabel"), idleLabel: t("btnFollowAll"),
-  });
-
-  await processMassFollowResult({ attemptedLogins, succeededLogins, unfollowableLogins });
+  await startMassActionInBackground("follow", followable);
 }
 
 async function resumePendingMassAction() {
   const progress = await getStorage(MASS_ACTION_KEY);
-  if (!progress?.pendingLogins?.length) return;
+  if (!progress) return;
+
+  if (progress.status) {
+    if (progress.status === "running") {
+      await sendBackgroundMessage({ type: "mass-action-resume" }).catch((error) => {
+        console.error("Could not resume background mass action:", error);
+      });
+    }
+    await syncMassActionProgress(await getStorage(MASS_ACTION_KEY) || progress);
+    return;
+  }
+
+  if (!progress.pendingLogins?.length) {
+    await clearMassActionProgress().catch(() => {});
+    return;
+  }
 
   const { actionType, pendingLogins } = progress;
   const isFollow = actionType === "follow";
@@ -638,6 +693,7 @@ async function resumePendingMassAction() {
       ? tHtml("modalTextResumeFollow", { count: items.length })
       : tHtml("modalTextResumeUnfollow", { count: items.length }),
     confirmText: isFollow ? t("modalConfirmFollow") : t("modalConfirmUnfollow"),
+    confirmClass: isFollow ? "btn-primary" : "btn-danger",
     iconColor: isFollow ? "var(--accent-emphasis)" : "var(--danger-hover)",
   });
   if (!userConfirmed) {
@@ -647,28 +703,18 @@ async function resumePendingMassAction() {
   }
 
   state.isProcessing = false;
-  const { succeededLogins, attemptedLogins, unfollowableLogins } = await runMassAction({
-    actionType, items,
-    actionFn: isFollow ? followUser : unfollowUser,
-    button: isFollow ? btnFollowAll : btnUnfollowAll,
-    otherButton: isFollow ? btnUnfollowAll : btnFollowAll,
-    processingLabel: t("resumingLabel"),
-    idleLabel: isFollow ? t("btnFollowAll") : t("btnUnfollowAll"),
-  });
-
-  if (isFollow) {
-    await processMassFollowResult({ attemptedLogins, succeededLogins, unfollowableLogins });
-  } else {
-    ui.updateStats(state);
-    ui.renderList(state, makeListActions());
-    await persistState();
-  }
+  await startMassActionInBackground(actionType, items);
 }
 
 function handleCancelMassAction() {
-  state.cancelMassAction = true;
   btnCancelMass.disabled = true;
-  btnCancelMass.textContent = t("cancellingLabel");
+  massProgressLabel.textContent = t("cancellingLabel");
+  sendBackgroundMessage({ type: "mass-action-cancel" }).then((response) => {
+    if (!response?.ok) btnCancelMass.disabled = false;
+  }).catch((error) => {
+    console.error("Could not cancel background mass action:", error);
+    btnCancelMass.disabled = false;
+  });
 }
 
 const TAB_LABELS = {
@@ -712,6 +758,7 @@ async function handleRefresh() {
 
 async function handleLogout() {
   refreshInProgress = false;
+  oauthLoginCompletedToken = null;
   await removeStorage([
     STORAGE_KEYS.token,
     UNFOLLOWABLE_KEY,
@@ -915,19 +962,56 @@ async function handleConnect() {
   }
 }
 
+async function completeOAuthLogin(token, user) {
+  if (oauthLoginCompletedToken === token) return;
+  if (oauthLoginCompletion) return oauthLoginCompletion;
+
+  oauthLoginCompletion = (async () => {
+    state.token = token;
+    state.user = user || await api.fetchUser();
+    ui.showMain();
+    await refreshUserData();
+    oauthLoginCompletedToken = token;
+  })();
+
+  try {
+    await oauthLoginCompletion;
+  } finally {
+    oauthLoginCompletion = null;
+  }
+}
+
 async function handleOAuthConnect() {
   btnOAuthConnect.disabled = true;
   btnOAuthConnect.textContent = t("connectChecking");
   $("connect-error").classList.add("hidden");
+  oauthLoginCompletedToken = null;
 
   try {
-    state.token = await connectWithGitHub();
-    const user = await api.fetchUser();
-    await setStorage(STORAGE_KEYS.token, state.token);
-    state.user = user;
-    ui.showMain();
-    await refreshUserData();
+    const response = await sendBackgroundMessage({ type: "oauth-login" });
+    if (!response?.ok || !response.user) {
+      const stages = new Set([
+        "authorization", "callback_url", "state", "authorization_denied", "ticket",
+        "exchange_network", "exchange", "exchange_response", "github_user",
+      ]);
+      const stage = stages.has(response?.oauthStage) ? response.oauthStage : null;
+      const status = Number.isInteger(response?.httpStatus) ? ` HTTP ${response.httpStatus}` : "";
+      const diagnostic = stage ? ` [${stage}${status}]` : "";
+      throw new Error(`${t("oauthConnectError")}${diagnostic}`);
+    }
+    const token = await getStorage(STORAGE_KEYS.token);
+    if (!token) throw new Error(t("oauthConnectError"));
+    await completeOAuthLogin(token, response.user);
   } catch (e) {
+    const savedToken = await getStorage(STORAGE_KEYS.token).catch(() => null);
+    if (savedToken) {
+      try {
+        await completeOAuthLogin(savedToken);
+        return;
+      } catch (recoveryError) {
+        e = recoveryError;
+      }
+    }
     state.token = null;
     ui.showConnectError(e instanceof Error ? e.message : t("oauthConnectError"));
   } finally {
@@ -1012,6 +1096,21 @@ let listenersBound = false;
 function bindEventListeners() {
   if (listenersBound) return;
   listenersBound = true;
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local") return;
+    if (changes[MASS_ACTION_KEY]) {
+      syncMassActionProgress(changes[MASS_ACTION_KEY].newValue).catch(console.error);
+    }
+
+    const newToken = changes[STORAGE_KEYS.token]?.newValue;
+    if (typeof newToken === "string" && newToken && state.token !== newToken) {
+      completeOAuthLogin(newToken).catch((error) => {
+        state.token = null;
+        ui.showConnectError(error instanceof Error ? error.message : t("oauthConnectError"));
+      });
+    }
+  });
+
   btnConnect.addEventListener("click", handleConnect);
   btnOAuthConnect.addEventListener("click", handleOAuthConnect);
   manualLogin.addEventListener("toggle", () => {
@@ -1142,8 +1241,17 @@ async function init() {
       ui.showResults();
     }
 
-    await refreshUserData({ silent: !!cached });
-    resumePendingMassAction().catch(() => {});
+    const massActionProgress = await getStorage(MASS_ACTION_KEY);
+    if (massActionProgress?.status === "running") {
+      const response = await sendBackgroundMessage({ type: "mass-action-resume" }).catch((error) => {
+        console.error("Could not resume background mass action:", error);
+        return null;
+      });
+      await syncMassActionProgress(await getStorage(MASS_ACTION_KEY) || response?.job || massActionProgress);
+    } else {
+      await refreshUserData({ silent: !!cached });
+      resumePendingMassAction().catch(() => {});
+    }
   } catch (e) {
     const err = /** @type {ApiError} */ (e);
     state.token = null;

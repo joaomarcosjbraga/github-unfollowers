@@ -1,6 +1,13 @@
 import { OAUTH_BACKEND_URL } from "./constants.js";
 import { t } from "./i18n.js";
 
+function oauthError(stage, httpStatus) {
+  const error = new Error(t("oauthConnectError"));
+  error.oauthStage = stage;
+  if (Number.isInteger(httpStatus)) error.httpStatus = httpStatus;
+  return error;
+}
+
 function randomBase64Url(byteLength) {
   const bytes = crypto.getRandomValues(new Uint8Array(byteLength));
   let binary = "";
@@ -19,7 +26,8 @@ function launchAuthFlow(url) {
   return new Promise((resolve, reject) => {
     chrome.identity.launchWebAuthFlow({ url, interactive: true }, (redirectUrl) => {
       if (chrome.runtime.lastError || !redirectUrl) {
-        reject(new Error(t("oauthConnectError")));
+        console.error("OAuth launchWebAuthFlow failed:", chrome.runtime.lastError?.message || "No redirect URL.");
+        reject(oauthError("authorization"));
         return;
       }
       resolve(redirectUrl);
@@ -44,17 +52,17 @@ export async function connectWithGitHub() {
 
   const callbackUrl = new URL(await launchAuthFlow(startUrl.href));
   if (callbackUrl.origin !== new URL(redirectUri).origin || callbackUrl.pathname !== "/") {
-    throw new Error(t("oauthConnectError"));
+    throw oauthError("callback_url");
   }
   if (callbackUrl.searchParams.get("state") !== state) {
-    throw new Error(t("oauthConnectError"));
+    throw oauthError("state");
   }
   if (callbackUrl.searchParams.has("error")) {
-    throw new Error(t("oauthConnectError"));
+    throw oauthError("authorization_denied");
   }
 
   const ticket = callbackUrl.searchParams.get("ticket");
-  if (!ticket) throw new Error(t("oauthConnectError"));
+  if (!ticket) throw oauthError("ticket");
 
   let response;
   try {
@@ -64,14 +72,15 @@ export async function connectWithGitHub() {
       body: JSON.stringify({ ticket, code_verifier: verifier }),
       signal: AbortSignal.timeout(15_000),
     });
-  } catch {
-    throw new Error(t("oauthConnectError"));
+  } catch (error) {
+    console.error("OAuth ticket exchange request failed:", error);
+    throw oauthError("exchange_network");
   }
 
-  if (!response.ok) throw new Error(t("oauthConnectError"));
+  if (!response.ok) throw oauthError("exchange", response.status);
   const data = await response.json().catch(() => null);
   if (typeof data?.access_token !== "string" || !data.access_token) {
-    throw new Error(t("oauthConnectError"));
+    throw oauthError("exchange_response");
   }
   return data.access_token;
 }

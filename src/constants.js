@@ -21,7 +21,7 @@ export const STORAGE_KEYS = {
 };
 
 export const GITHUB_API = "https://api.github.com";
-export const OAUTH_BACKEND_URL = "http://localhost:3000";
+export const OAUTH_BACKEND_URL = "https://unfollowers-api-icys.onrender.com";
 export const FETCH_TIMEOUT_MS = 30_000;
 export const MAX_RETRIES = 3;
 export const PAGE_SIZE = 100;
