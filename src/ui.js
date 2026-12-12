@@ -90,7 +90,7 @@ class VirtualScroll {
   }
 
   populate(node, user) {
-    const { isMutual, isNotFollowingBack, followUser, unfollowUser, onOpenProfile, whitelist, unfollowableSet } = this.actions;
+    const { isMutual, isNotFollowingBack, followUser, unfollowUser, onWhitelistToggle, whitelist, unfollowableSet } = this.actions;
     const isNew = this.newSet.has(user.login);
     const isWhitelisted = whitelist?.has(user.login);
     const isUnfollowable = unfollowableSet?.has(user.login);
@@ -99,7 +99,7 @@ class VirtualScroll {
     node.dataset.login = user.login;
     node.style.cssText = `position:absolute;left:0;right:0;height:${ITEM_HEIGHT_PX}px`;
     node.innerHTML = buildUserItemHtml(user, { isMutual, isNotFollowingBack, isNew, isWhitelisted, isUnfollowable });
-    bindUserItemEvents(node, user, { isMutual, isNotFollowingBack, followUser, unfollowUser, onOpenProfile, whitelist });
+    bindUserItemEvents(node, user, { followUser, unfollowUser, onWhitelistToggle });
   }
 
   destroy() {
@@ -123,53 +123,43 @@ function buildUserItemHtml(user, { isMutual, isNotFollowingBack, isNew, isWhitel
   const actionHtml = isUnfollowable
     ? `<div class="user-actions">
         <span class="badge-unfollowable">${escHtml(t("badgeInaccessible"))}</span>
-        <button class="btn-icon btn-profile" title="${escHtml(viewProfileLabel)}" aria-label="${escHtml(viewProfileLabel + ' ' + user.login)}">
-          ${ICON_CHEVRON}
-        </button>
        </div>`
     : isMutual
     ? `<div class="user-actions">
         <span class="badge-mutual">${escHtml(t("badgeMutual"))}</span>
-        <button class="btn-icon btn-profile" title="${escHtml(viewProfileLabel)}" aria-label="${escHtml(viewProfileLabel + ' ' + user.login)}">
-          ${ICON_CHEVRON}
-        </button>
        </div>`
     : isNotFollowingBack
       ? `<div class="user-actions">
           <button class="btn btn-primary-sm" data-action="follow">${escHtml(t("actionFollow"))}</button>
-          <button class="btn-icon btn-profile" title="${escHtml(viewProfileLabel)}" aria-label="${escHtml(viewProfileLabel + ' ' + user.login)}">
-            ${ICON_CHEVRON}
-          </button>
          </div>`
       : `<div class="user-actions">
           <button class="btn-icon btn-whitelist${isWhitelisted ? " is-whitelisted" : ""}" title="${escHtml(isWhitelisted ? t("actionWhitelistRemove") : t("actionWhitelistAdd"))}" aria-label="${escHtml(isWhitelisted ? t("actionWhitelistRemove") : t("actionWhitelistAdd"))}">
             ${isWhitelisted ? ICON_BOOKMARK_FILL : ICON_BOOKMARK}
           </button>
           <button class="btn btn-danger-sm" data-action="unfollow">${escHtml(t("actionUnfollow"))}</button>
-          <button class="btn-icon btn-profile" title="${escHtml(viewProfileLabel)}" aria-label="${escHtml(viewProfileLabel + ' ' + user.login)}">
-            ${ICON_CHEVRON}
-          </button>
          </div>`;
 
   const locale = getIntlLocale();
   return `
-    <img class="avatar" src="${avatarSrc(user.avatar_url)}" alt="@${escHtml(user.login)}" loading="lazy" />
-    <div class="user-info">
-      <span class="user-login">${escHtml(user.login)}</span>
-      <div class="user-meta">
-        ${user.name ? `<span class="user-name">${escHtml(user.name)}</span>` : ""}
-        ${user.followers != null
-          ? `<span class="user-sep">·</span><span class="user-followers">${Number(user.followers).toLocaleString(locale)} seg.</span>`
-          : ""}
-        ${isNew ? `<span class="badge-new">${escHtml(t("badgeNew"))}</span>` : ""}
-        ${isWhitelisted ? `<span class="badge-whitelist">${escHtml(t("badgeWhitelist"))}</span>` : ""}
+    <a class="user-profile-link" href="https://github.com/${encodeURIComponent(user.login)}" target="_blank" rel="noopener" aria-label="${escHtml(viewProfileLabel + ' ' + user.login)}">
+      <img class="avatar" src="${avatarSrc(user.avatar_url)}" alt="" loading="lazy" />
+      <div class="user-info">
+        <span class="user-login">${escHtml(user.login)}</span>
+        <div class="user-meta">
+          ${user.name ? `<span class="user-name">${escHtml(user.name)}</span>` : ""}
+          ${user.followers != null
+            ? `<span class="user-sep">·</span><span class="user-followers">${Number(user.followers).toLocaleString(locale)} seg.</span>`
+            : ""}
+          ${isNew ? `<span class="badge-new">${escHtml(t("badgeNew"))}</span>` : ""}
+          ${isWhitelisted ? `<span class="badge-whitelist">${escHtml(t("badgeWhitelist"))}</span>` : ""}
+        </div>
       </div>
-    </div>
+    </a>
     ${actionHtml}
   `;
 }
 
-function bindUserItemEvents(node, user, { followUser, unfollowUser, onOpenProfile, whitelist }) {
+function bindUserItemEvents(node, user, { followUser, unfollowUser, onWhitelistToggle }) {
   const actionBtn = node.querySelector("[data-action]");
   if (actionBtn) {
     actionBtn.addEventListener("click", (e) => {
@@ -183,34 +173,8 @@ function bindUserItemEvents(node, user, { followUser, unfollowUser, onOpenProfil
   if (whitelistBtn) {
     whitelistBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      onOpenProfile?.({ login: user.login, avatar_url: user.avatar_url }, "whitelist");
+      onWhitelistToggle?.(user.login);
     });
-  }
-
-  const profileBtn = node.querySelector(".btn-profile");
-  if (profileBtn) {
-    profileBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onOpenProfile?.(user);
-    });
-  }
-
-  const avatar = node.querySelector(".avatar");
-  if (avatar) {
-    avatar.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onOpenProfile?.(user);
-    });
-    avatar.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        e.stopPropagation();
-        onOpenProfile?.(user);
-      }
-    });
-    avatar.tabIndex = 0;
-    avatar.setAttribute("role", "button");
-    avatar.style.cursor = "pointer";
   }
 }
 
@@ -233,84 +197,6 @@ function renderFullList(userList, list, actions, newSet) {
     fragment.appendChild(item);
   });
   userList.appendChild(fragment);
-}
-
-let profilePanelOpen = false;
-
-export function openProfilePanel(user, { onWhitelistToggle, whitelist } = {}) {
-  const panel = $("profile-panel");
-  const overlay = $("profile-overlay");
-  const isWhitelisted = whitelist?.has(user.login);
-  const locale = getIntlLocale();
-
-  $("profile-avatar").src = `${user.avatar_url}?s=128`;
-  $("profile-avatar").alt = `@${user.login}`;
-  $("profile-login").textContent = `@${user.login}`;
-  $("profile-login-link").href = `https://github.com/${user.login}`;
-  $("profile-name").textContent = user.name || "";
-  $("profile-name").classList.toggle("hidden", !user.name);
-  $("profile-bio").textContent = user.bio || "";
-  $("profile-bio").classList.toggle("hidden", !user.bio);
-  $("profile-location").textContent = user.location || "";
-  $("profile-location").parentElement?.classList.toggle("hidden", !user.location);
-  $("profile-company").textContent = user.company || "";
-  $("profile-company").parentElement?.classList.toggle("hidden", !user.company);
-  $("profile-followers-count").textContent = (user.followers || 0).toLocaleString(locale);
-  $("profile-following-count").textContent = (user.following || 0).toLocaleString(locale);
-  $("profile-repos-count").textContent = (user.public_repos || 0).toLocaleString(locale);
-
-  $("profile-repos-list").innerHTML = `<div class="profile-loading">${escHtml(t("profileLoading"))}</div>`;
-
-  const wlBtn = $("profile-whitelist-btn");
-  wlBtn.classList.toggle("is-whitelisted", !!isWhitelisted);
-  wlBtn.title = isWhitelisted ? t("profileWhitelistRemove") : t("profileWhitelistAdd");
-  wlBtn.innerHTML = isWhitelisted
-    ? `${ICON_BOOKMARK_FILL} <span>${escHtml(t("profileWhitelistRemove"))}</span>`
-    : `${ICON_BOOKMARK} <span>${escHtml(t("profileWhitelistAdd"))}</span>`;
-  if (onWhitelistToggle) {
-    wlBtn.onclick = () => onWhitelistToggle(user.login);
-  }
-
-  profilePanelOpen = true;
-  panel.classList.add("open");
-  overlay.classList.remove("hidden");
-
-  return { isWhitelisted };
-}
-
-export function closeProfilePanel() {
-  const panel = $("profile-panel");
-  const overlay = $("profile-overlay");
-  panel.classList.remove("open");
-  overlay.classList.add("hidden");
-  profilePanelOpen = false;
-}
-
-export function isPanelOpen() {
-  return profilePanelOpen;
-}
-
-export function renderProfileRepos(repos) {
-  const container = $("profile-repos-list");
-  const locale = getIntlLocale();
-  if (!repos || repos.length === 0) {
-    container.innerHTML = `<p class="profile-empty">${escHtml(t("profileNoRepos"))}</p>`;
-    return;
-  }
-  container.innerHTML = repos
-    .slice(0, 5)
-    .map(
-      (r) => `
-      <a class="profile-repo" href="${escHtml(r.html_url)}" target="_blank" rel="noopener">
-        <span class="profile-repo-name">${escHtml(r.name)}</span>
-        ${r.description ? `<span class="profile-repo-desc">${escHtml(r.description)}</span>` : ""}
-        <div class="profile-repo-meta">
-          ${r.language ? `<span class="profile-repo-lang">${escHtml(r.language)}</span>` : ""}
-          ${r.stargazers_count > 0 ? `<span class="profile-repo-stars">${ICON_STAR} ${r.stargazers_count.toLocaleString(locale)}</span>` : ""}
-        </div>
-      </a>`,
-    )
-    .join("");
 }
 
 export function renderHistory(events) {
@@ -601,13 +487,9 @@ export function removeUserItem(login) {
   document.querySelector(`[data-login="${login}"]`)?.remove();
 }
 
-const ICON_CHEVRON = `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/></svg>`;
-
 const ICON_BOOKMARK = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v11.5a.75.75 0 0 1-1.227.579L8 11.722l-3.773 3.107A.751.751 0 0 1 3 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.91l3.023-2.489a.75.75 0 0 1 .954 0L11.5 12.41V2.75a.25.25 0 0 0-.25-.25Z"/></svg>`;
 
 const ICON_BOOKMARK_FILL = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v11.5a.75.75 0 0 1-1.227.579L8 11.722l-3.773 3.107A.751.751 0 0 1 3 14.25Z"/></svg>`;
-
-const ICON_STAR = `<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>`;
 
 const ICON_HISTORY_EMPTY = `<svg width="32" height="32" viewBox="0 0 16 16" fill="currentColor" style="color:var(--text-tertiary)"><path d="M1.643 3.143 1.43 1.35A.75.75 0 0 0 .25 1.46l.5 5a.75.75 0 0 0 .75.64h5a.75.75 0 0 0 0-1.5H2.324l.51-5.214A.75.75 0 0 0 1.643 3.143Zm.679 8.714a.75.75 0 0 0-.75.75v2.75a.75.75 0 0 0 1.5 0v-2.75a.75.75 0 0 0-.75-.75ZM8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM2.5 8a5.5 5.5 0 1 1 11 0 5.5 5.5 0 0 1-11 0Zm6.75-2.5a.75.75 0 0 0-1.5 0v2.75l1.5 1.5a.75.75 0 0 0 1.06-1.06L8.75 7.19V5.5Z"/></svg>`;
 

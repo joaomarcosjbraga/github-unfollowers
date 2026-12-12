@@ -570,7 +570,7 @@ body {
 }
 
 /* Quando o estado "tudo certo" ou "nenhum resultado" está visível, o card
-   da lista (que ficou com fundo sólido no redesign) precisa desaparecer —
+   da lista (que ficou com fundo sólido no redesign) precisa desaparecer:
    o JS antigo só limpava o conteúdo em alguns casos (lista virtualizada),
    não em todos, então a correção fica aqui, no CSS, sem tocar a lógica. */
 #results-state:has(#empty-filtered:not(.hidden)) .user-list,
@@ -580,7 +580,7 @@ body {
 
 /* A lista vive dentro de um "inset grouped card": cantos arredondados,
    margem lateral, separadores finos por dentro em vez de bordas pretas
-   inteiras — é a assinatura visual mais reconhecível do iOS (Settings.app). */
+   inteiras, que são a assinatura visual mais reconhecível do iOS (Settings.app). */
 .user-list {
   flex: 1;
   overflow-y: auto;
@@ -626,6 +626,23 @@ body {
 }
 .user-item.unfollowed {
   opacity: 0.4;
+}
+.user-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+.user-profile-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.user-profile-link:hover .user-login {
+  color: var(--blue-light);
 }
 
 @keyframes slideIn {
@@ -900,7 +917,7 @@ body {
 .token-step + .btn-create-token {
   margin-top: 8px;
 }
-/* ── Error state — tela inteira ── */
+/* ── Error state: tela inteira ── */
 #error-state {
   display: flex;
   flex-direction: column;
@@ -1257,7 +1274,7 @@ body {
   background: rgba(242,242,247,0.85);
 }
 
-/* Ícones do tema — mostra lua no dark, sol no light */
+/* Ícones do tema: mostra lua no dark, sol no light */
 [data-theme="dark"] .icon-sun  { display: none; }
 [data-theme="dark"] .icon-moon { display: block; }
 [data-theme="light"] .icon-moon { display: none; }
@@ -1473,15 +1490,13 @@ body {
   outline-offset: 2px;
 }
 .badge-unfollowable {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  color: var(--text-tertiary);
-  background: var(--bg-elevated);
-  padding: 2px 6px;
-  border-radius: var(--radius-pill);
+  color: var(--orange);
   flex-shrink: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+}
+[data-theme="light"] .badge-unfollowable {
+  color: #8a4b00;
 }
 
 .btn-icon {
@@ -1517,264 +1532,6 @@ body {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   PAINEL LATERAL DE PERFIL
-   ═══════════════════════════════════════════════════════════════ */
-
-.profile-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.45);
-  z-index: 50;
-  animation: fadeIn 0.15s ease;
-}
-
-.profile-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 280px;
-  background: var(--bg-card);
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  transform: translateX(100%);
-  transition: transform 0.28s cubic-bezier(0.32,0.72,0,1);
-  box-shadow: -8px 0 32px rgba(0,0,0,0.4);
-}
-
-.profile-panel.open {
-  transform: translateX(0);
-}
-
-.profile-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--separator);
-  flex-shrink: 0;
-}
-
-.profile-panel-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.profile-panel-body::-webkit-scrollbar { width: 4px; }
-.profile-panel-body::-webkit-scrollbar-track { background: transparent; }
-.profile-panel-body::-webkit-scrollbar-thumb { background: var(--bg-elevated-2); border-radius: 2px; }
-
-.profile-hero {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.profile-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--bg-elevated);
-  box-shadow: 0 0 0 1.5px var(--separator);
-}
-
-.profile-hero-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.profile-login {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  text-decoration: none;
-  letter-spacing: -0.3px;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-login:hover { color: var(--blue-light); }
-
-.profile-name {
-  font-size: 12px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-bio {
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.profile-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.profile-meta-row svg { flex-shrink: 0; color: var(--text-tertiary); }
-
-.profile-stats {
-  display: flex;
-  align-items: center;
-  background: var(--bg-elevated);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  gap: 0;
-}
-
-.profile-stat {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.profile-stat-value {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.5px;
-}
-
-.profile-stat-label {
-  font-size: 10px;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.profile-stat-sep {
-  width: 1px;
-  height: 32px;
-  background: var(--separator);
-}
-
-.btn-whitelist-panel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 12px;
-  background: var(--bg-elevated);
-  border: none;
-  border-radius: var(--radius);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-  text-align: left;
-}
-
-.btn-whitelist-panel:hover {
-  background: var(--bg-elevated-2);
-  color: var(--text-primary);
-}
-
-.btn-whitelist-panel.is-whitelisted {
-  color: var(--orange);
-  background: rgba(255,159,10,0.14);
-}
-
-.profile-section-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  display: block;
-  margin-bottom: 8px;
-}
-
-.profile-repos-section {
-  display: flex;
-  flex-direction: column;
-}
-
-.profile-repo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 9px 10px;
-  background: var(--bg-elevated);
-  border-radius: var(--radius);
-  text-decoration: none;
-  margin-bottom: 5px;
-  transition: background 0.15s;
-}
-
-.profile-repo:hover { background: var(--bg-elevated-2); }
-
-.profile-repo-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--blue-light);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-repo-desc {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-height: 1.4;
-}
-
-.profile-repo-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.profile-repo-lang {
-  font-size: 10.5px;
-  color: var(--text-tertiary);
-}
-
-.profile-repo-stars {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 10.5px;
-  color: var(--text-tertiary);
-}
-
-.profile-loading {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  padding: 8px 2px;
-}
-
-.profile-empty {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  padding: 8px 2px;
 }
 
 /* ═══════════════════════════════════════════════════════════════

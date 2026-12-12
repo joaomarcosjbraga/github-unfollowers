@@ -1,9 +1,9 @@
 /**
- * Dev Mock — Simulação de respostas da API do GitHub.
+ * Dev Mock: simulação de respostas da API do GitHub.
  *
  * Intercepta chamadas à API quando o modo dev está ativo,
  * permitindo testar cenários de erro sem depender de falhas reais.
- * Não afeta produção — só atua quando IS_DEV_MODE = true e
+ * Não afeta produção. Só atua quando IS_DEV_MODE = true e
  * há um cenário configurado no chrome.storage.local.
  */
 
@@ -53,37 +53,37 @@ const SCENARIOS = {
     },
   },
   "401": {
-    name: "401 — Unauthorized",
+    name: "401: Unauthorized",
     description: "Credenciais inválidas",
     status: 401,
     getResponse: () => ({ data: { message: "Bad credentials" }, ok: false }),
   },
   "403": {
-    name: "403 — Forbidden",
+    name: "403: Forbidden",
     description: "Acesso proibido / rate limit",
     status: 403,
     getResponse: () => ({ data: { message: "API rate limit exceeded" }, ok: false }),
   },
   "404": {
-    name: "404 — Not Found",
+    name: "404: Not Found",
     description: "Recurso não encontrado",
     status: 404,
     getResponse: () => ({ data: { message: "Not Found" }, ok: false }),
   },
   "429": {
-    name: "429 — Too Many Requests",
+    name: "429: Too Many Requests",
     description: "Limite de requisições excedido",
     status: 429,
     getResponse: () => ({ data: { message: "Rate limit exceeded" }, ok: false }),
   },
   "500": {
-    name: "500 — Internal Server Error",
+    name: "500: Internal Server Error",
     description: "Erro interno do servidor",
     status: 500,
     getResponse: () => ({ data: { message: "Internal Server Error" }, ok: false }),
   },
   "503": {
-    name: "503 — Service Unavailable",
+    name: "503: Service Unavailable",
     description: "Serviço indisponível",
     status: 503,
     getResponse: () => ({ data: { message: "Service Unavailable" }, ok: false }),
@@ -194,7 +194,7 @@ export async function mockFetch(path, method = "GET") {
   const mock = buildResponse(cfg.scenario, path);
   if (!mock) return null;
 
-  // Falha de rede / timeout — lança exceção (não retorna Response)
+  // Falha de rede ou timeout: lança exceção (não retorna Response)
   if (mock.isNetwork) {
     const err = new TypeError("Failed to fetch");
     err.isNetworkError = true;

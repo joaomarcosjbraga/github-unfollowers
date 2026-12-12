@@ -1,5 +1,5 @@
 /**
- * Módulo de whitelist — usuários que o dono quer seguir mesmo sem reciprocidade.
+ * Módulo de whitelist: usuários que o dono quer seguir mesmo sem reciprocidade.
  * Esses usuários são ocultados da aba "Não te seguem de volta".
  */
 

@@ -197,7 +197,7 @@ function makeListActions() {
   return {
     followUser: handleFollowUser,
     unfollowUser,
-    onOpenProfile: handleOpenProfile,
+    onWhitelistToggle: handleWhitelistToggle,
     whitelist: state.whitelist,
   };
 }
@@ -217,40 +217,6 @@ async function handleFollowUser(login) {
   ui.updateStats(state);
   ui.renderList(state, makeListActions());
   await persistState();
-}
-
-/** @param {GHUser} user @param {"whitelist"|undefined} [mode] */
-async function handleOpenProfile(user, mode) {
-  if (mode === "whitelist") {
-    await handleWhitelistToggle(user.login);
-    return;
-  }
-
-  ui.openProfilePanel(user, {
-    whitelist: state.whitelist,
-    onWhitelistToggle: handleWhitelistToggle,
-  });
-
-  try {
-    const [fullUser, repos] = await Promise.all([
-      api.ghFetch(`/users/${user.login}`),
-      api.ghFetch(`/users/${user.login}/repos?sort=stars&per_page=5`),
-    ]);
-    ui.openProfilePanel(fullUser, { whitelist: state.whitelist });
-    ui.renderProfileRepos(repos);
-  } catch {
-    ui.renderProfileRepos([]);
-  }
-
-  $("profile-whitelist-btn").onclick = async () => {
-    await handleWhitelistToggle(user.login);
-    const updated = state.whitelist.has(user.login);
-    const wlBtn = $("profile-whitelist-btn");
-    wlBtn.classList.toggle("is-whitelisted", updated);
-    wlBtn.innerHTML = updated
-      ? `${ICON_BOOKMARK_FILL} <span>${escHtml(t("profileWhitelistRemove"))}</span>`
-      : `${ICON_BOOKMARK} <span>${escHtml(t("profileWhitelistAdd"))}</span>`;
-  };
 }
 
 /** @param {string} login */
@@ -775,7 +741,6 @@ async function handleLogout() {
   state.showUnfollowable = false;
   btnCancelMass.classList.add("hidden");
   tokenInput.value = "";
-  ui.closeProfilePanel();
   ui.showToken();
 }
 
@@ -868,7 +833,6 @@ function renderLanguageList(query) {
         ui.renderList(state, makeListActions());
         if (!$("whitelist-state").classList.contains("hidden")) renderWhitelistTab();
         if (!$("history-state").classList.contains("hidden")) renderHistoryTab();
-        if (ui.isPanelOpen()) ui.closeProfilePanel();
       }
       closeLanguagePicker();
     });
@@ -887,7 +851,6 @@ function bindKeyboardShortcuts() {
       closeMenu();
       if (!modalOverlay.classList.contains("hidden")) { modalCancel.click(); return; }
       if (!$("lang-picker").classList.contains("hidden")) { closeLanguagePicker(); return; }
-      if (ui.isPanelOpen()) { ui.closeProfilePanel(); return; }
     }
 
     if ($("screen-main").classList.contains("hidden")) return;
@@ -1185,9 +1148,6 @@ function bindEventListeners() {
     clearHistory().then(() => renderHistoryTab()).catch(console.error);
   });
 
-  $("profile-close").addEventListener("click", () => ui.closeProfilePanel());
-  $("profile-overlay").addEventListener("click", () => ui.closeProfilePanel());
-
   $("btn-unfollowable-toggle").addEventListener("click", () => {
     state.showUnfollowable = !state.showUnfollowable;
     ui.updateStats(state);
@@ -1261,9 +1221,5 @@ async function init() {
     }
   }
 }
-
-// Ícones inline — duplicados localmente para evitar dependência circular
-const ICON_BOOKMARK = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v11.5a.75.75 0 0 1-1.227.579L8 11.722l-3.773 3.107A.751.751 0 0 1 3 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.91l3.023-2.489a.75.75 0 0 1 .954 0L11.5 12.41V2.75a.25.25 0 0 0-.25-.25Z"/></svg>`;
-const ICON_BOOKMARK_FILL = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v11.5a.75.75 0 0 1-1.227.579L8 11.722l-3.773 3.107A.751.751 0 0 1 3 14.25Z"/></svg>`;
 
 init();

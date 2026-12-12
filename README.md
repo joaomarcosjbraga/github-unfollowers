@@ -85,7 +85,7 @@
 
 ### Chrome Web Store (recomendado)
 
-[**Instale agora na Chrome Web Store**](https://chromewebstore.google.com/detail/github-unfollowers/lhjcplbgbldjcefdnlnjcogincpgdjjc) — gratuito, sem necessidade de compilação.
+[**Instale agora na Chrome Web Store**](https://chromewebstore.google.com/detail/github-unfollowers/lhjcplbgbldjcefdnlnjcogincpgdjjc) (gratuito, sem necessidade de compilação).
 
 ### Instalação Manual
 
@@ -147,7 +147,7 @@ O client secret fica exclusivamente no ambiente do backend. Não o coloque na ex
 
 | Tecnologia | Finalidade |
 | --- | --- |
-| JavaScript (ES Modules) | Lógica principal — sem bundler, sem build |
+| JavaScript (ES Modules) | Lógica principal, sem bundler ou build |
 | Chrome Extensions Manifest V3 | Service worker, popup, storage |
 | GitHub REST API | Dados de seguidores e seguindo |
 | Node.js | Troca do código OAuth no backend |
@@ -172,7 +172,7 @@ github-unfollowers/
 │   ├── api.js              GitHub REST API com retry, rate-limit, ETag cache
 │   ├── oauth.js            Login OAuth com PKCE
 │   ├── ui.js               Renderização, histórico, whitelist, virtual scroll
-│   ├── background.js       Service worker — autenticação OAuth, ações em massa e detecção de mudanças
+│   ├── background.js       Service worker: autenticação OAuth, ações em massa e detecção de mudanças
 │   ├── store.js            Estado global compartilhado
 │   ├── storage.js          Wrapper tipado para chrome.storage.local
 │   ├── cache.js            Cache ETag por página

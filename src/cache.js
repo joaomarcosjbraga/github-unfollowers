@@ -1,8 +1,8 @@
 import { getStorage, setStorage } from "./storage.js";
 import { STORAGE_KEYS, PAGE_SIZE } from "./constants.js";
 
-const MEMORY_TTL = 5 * 60 * 1000;   // 5 min — validade na memória
-const STORAGE_TTL = 60 * 60 * 1000; // 1 h  — validade persistida
+const MEMORY_TTL = 5 * 60 * 1000;   // 5 min: validade na memória
+const STORAGE_TTL = 60 * 60 * 1000; // 1 h: validade persistida
 
 /** @type {Map<string, {data: unknown, etag: string|null, ts: number}>} */
 const memory = new Map();
@@ -41,7 +41,7 @@ export async function loadFromStorage() {
       }
     }
   } catch {
-    // storage corrompido ou inacessível — ignora e segue em frente
+    // storage corrompido ou inacessível: ignora e segue em frente
   }
   storageLoaded = true;
 }
@@ -56,6 +56,6 @@ export async function saveToStorage() {
   try {
     await setStorage(STORAGE_KEYS.pageCache, obj);
   } catch {
-    // storage cheio — não é crítico, ignora
+    // storage cheio: não é crítico, ignora
   }
 }
