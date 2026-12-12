@@ -99,10 +99,6 @@ async function doImport() {
 
 function bind() {
   const input = $("file-input");
-  $("btn-pick").addEventListener("click", (e) => {
-    e.stopPropagation();
-    input.click();
-  });
   input.addEventListener("change", () => onFile(input.files?.[0]));
   $("btn-import").addEventListener("click", doImport);
   $("btn-cancel").addEventListener("click", resetUI);
@@ -119,12 +115,6 @@ function bind() {
 
   const dropzone = $("dropzone");
   dropzone.addEventListener("click", () => input.click());
-  dropzone.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      input.click();
-    }
-  });
   let depth = 0;
   document.addEventListener("dragover", (e) => e.preventDefault());
   document.addEventListener("drop", (e) => e.preventDefault());

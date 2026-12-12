@@ -10,6 +10,7 @@ import { loadWhitelist, addToWhitelist, removeFromWhitelist, WHITELIST_STORAGE_K
 import { initTheme, toggleTheme, applyTheme, saveTheme } from "./theme.js";
 import { getConfig, setConfig, getScenarios } from "./dev.js";
 import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
+import { connectWithGitHub } from "./oauth.js";
 
 /** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
 
@@ -17,7 +18,9 @@ const { snapshots: SNAP, pending: PEND, cachedLists: CACHED_LISTS_KEY, massActio
 
 const tokenInput = $("token-input");
 const btnConnect = $("btn-connect");
+const btnOAuthConnect = $("btn-oauth-connect");
 const btnCreateToken = $("btn-create-token");
+const manualLogin = /** @type {HTMLDetailsElement} */ ($("manual-login"));
 const searchInput = $("search-input");
 const btnUnfollowAll = $("btn-unfollow-all");
 const btnFollowAll = $("btn-follow-all");
@@ -912,6 +915,27 @@ async function handleConnect() {
   }
 }
 
+async function handleOAuthConnect() {
+  btnOAuthConnect.disabled = true;
+  btnOAuthConnect.textContent = t("connectChecking");
+  $("connect-error").classList.add("hidden");
+
+  try {
+    state.token = await connectWithGitHub();
+    const user = await api.fetchUser();
+    await setStorage(STORAGE_KEYS.token, state.token);
+    state.user = user;
+    ui.showMain();
+    await refreshUserData();
+  } catch (e) {
+    state.token = null;
+    ui.showConnectError(e instanceof Error ? e.message : t("oauthConnectError"));
+  } finally {
+    btnOAuthConnect.disabled = false;
+    btnOAuthConnect.textContent = t("btnOAuthConnect");
+  }
+}
+
 function toggleMenu() {
   const dropdown = $("menu-dropdown");
   if (dropdown.classList.contains("open")) {
@@ -989,6 +1013,10 @@ function bindEventListeners() {
   if (listenersBound) return;
   listenersBound = true;
   btnConnect.addEventListener("click", handleConnect);
+  btnOAuthConnect.addEventListener("click", handleOAuthConnect);
+  manualLogin.addEventListener("toggle", () => {
+    if (manualLogin.open) $("connect-error").classList.add("hidden");
+  });
   tokenInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); handleConnect(); }
   });

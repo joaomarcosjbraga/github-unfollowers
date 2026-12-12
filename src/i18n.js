@@ -21,6 +21,10 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Os escopos <code>read:user</code> + <code>user:follow</code> já vêm pré-selecionados. Role até o final da página e clique em <strong>Generate token</strong>.',
     btnCreateToken: "Abrir página de tokens no GitHub",
+    btnOAuthConnect: "Entrar com GitHub",
+    btnManualLogin: "Usar token pessoal manualmente",
+    btnManualLoginBack: "Voltar",
+    oauthConnectError: "Não foi possível entrar com GitHub. Tente novamente ou use um token pessoal.",
     tokenStep2Title: "Copie o token",
     tokenStep2Desc: "Começa com <code>ghp_</code>",
     tokenStep3Title: "Cole e conecte",
@@ -233,6 +237,10 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Scopes <code>read:user</code> + <code>user:follow</code> are pre-selected. Scroll to the bottom of the page and click <strong>Generate token</strong>.',
     btnCreateToken: "Open GitHub token page",
+    btnOAuthConnect: "Continue with GitHub",
+    btnManualLogin: "Use a personal access token instead",
+    btnManualLoginBack: "Back",
+    oauthConnectError: "Could not sign in with GitHub. Try again or use a personal access token.",
     tokenStep2Title: "Copy the token",
     tokenStep2Desc: "Starts with <code>ghp_</code>",
     tokenStep3Title: "Paste & connect",
@@ -424,6 +432,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       '范围 <code>read:user</code> + <code>user:follow</code> 已预选。滚动到页面底部，点击 <strong>Generate token</strong>。',
     btnCreateToken: "打开 GitHub 令牌页面",
+    btnOAuthConnect: "使用 GitHub 登录",
+    btnManualLogin: "改用个人访问令牌",
+    btnManualLoginBack: "返回",
     tokenStep2Title: "复制令牌",
     tokenStep2Desc: "以 <code>ghp_</code> 开头",
     tokenStep3Title: "粘贴并连接",
@@ -600,6 +611,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Los ámbitos <code>read:user</code> + <code>user:follow</code> están preseleccionados. Desplázate hasta el final de la página y haz clic en <strong>Generate token</strong>.',
     btnCreateToken: "Abrir página de tokens en GitHub",
+    btnOAuthConnect: "Iniciar sesión con GitHub",
+    btnManualLogin: "Usar un token personal en su lugar",
+    btnManualLoginBack: "Volver",
     tokenStep2Title: "Copia el token",
     tokenStep2Desc: "Comienza con <code>ghp_</code>",
     tokenStep3Title: "Pega y conecta",
@@ -776,6 +790,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'स्कोप <code>read:user</code> + <code>user:follow</code> पहले से चयनित हैं। पेज के अंत तक स्क्रॉल करें और <strong>Generate token</strong> पर क्लिक करें।',
     btnCreateToken: "GitHub टोकन पेज खोलें",
+    btnOAuthConnect: "GitHub से लॉगिन करें",
+    btnManualLogin: "इसके बजाय व्यक्तिगत एक्सेस टोकन का उपयोग करें",
+    btnManualLoginBack: "वापस जाएं",
     tokenStep2Title: "टोकन कॉपी करें",
     tokenStep2Desc: "<code>ghp_</code> से शुरू होता है",
     tokenStep3Title: "पेस्ट करें और कनेक्ट करें",
@@ -952,6 +969,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'النطاقات <code>read:user</code> + <code>user:follow</code> محددة مسبقًا. انتقل إلى أسفل الصفحة وانقر على <strong>Generate token</strong>.',
     btnCreateToken: "فتح صفحة الرموز المميزة في GitHub",
+    btnOAuthConnect: "تسجيل الدخول باستخدام GitHub",
+    btnManualLogin: "استخدم رمز وصول شخصي بدلاً من ذلك",
+    btnManualLoginBack: "رجوع",
     tokenStep2Title: "انسخ الرمز المميز",
     tokenStep2Desc: "يبدأ بـ <code>ghp_</code>",
     tokenStep3Title: "الصق واتصل",
@@ -1128,6 +1148,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Les portées <code>read:user</code> + <code>user:follow</code> sont présélectionnées. Faites défiler jusqu\'en bas de la page et cliquez sur <strong>Generate token</strong>.',
     btnCreateToken: "Ouvrir la page des jetons GitHub",
+    btnOAuthConnect: "Se connecter avec GitHub",
+    btnManualLogin: "Utiliser un jeton d’accès personnel",
+    btnManualLoginBack: "Retour",
     tokenStep2Title: "Copiez le jeton",
     tokenStep2Desc: "Commence par <code>ghp_</code>",
     tokenStep3Title: "Collez et connectez",
@@ -1304,6 +1327,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Die Bereiche <code>read:user</code> + <code>user:follow</code> sind vorausgewählt. Scrolle zum Ende der Seite und klicke auf <strong>Generate token</strong>.',
     btnCreateToken: "GitHub-Token-Seite öffnen",
+    btnOAuthConnect: "Mit GitHub anmelden",
+    btnManualLogin: "Stattdessen persönliches Zugriffstoken verwenden",
+    btnManualLoginBack: "Zurück",
     tokenStep2Title: "Kopiere den Token",
     tokenStep2Desc: "Beginnt mit <code>ghp_</code>",
     tokenStep3Title: "Einfügen und verbinden",
@@ -1480,6 +1506,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'スコープ <code>read:user</code> + <code>user:follow</code> は事前選択されています。ページの一番下までスクロールし、<strong>Generate token</strong> をクリックしてください。',
     btnCreateToken: "GitHubトークンページを開く",
+    btnOAuthConnect: "GitHubでログイン",
+    btnManualLogin: "代わりに個人アクセストークンを使う",
+    btnManualLoginBack: "戻る",
     tokenStep2Title: "トークンをコピー",
     tokenStep2Desc: "<code>ghp_</code> で始まります",
     tokenStep3Title: "貼り付けて接続",
@@ -1656,6 +1685,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Области <code>read:user</code> + <code>user:follow</code> предварительно выбраны. Прокрутите вниз страницы и нажмите <strong>Generate token</strong>.',
     btnCreateToken: "Открыть страницу токенов GitHub",
+    btnOAuthConnect: "Войти через GitHub",
+    btnManualLogin: "Войти с помощью персонального токена",
+    btnManualLoginBack: "Назад",
     tokenStep2Title: "Скопируйте токен",
     tokenStep2Desc: "Начинается с <code>ghp_</code>",
     tokenStep3Title: "Вставьте и подключитесь",
@@ -1832,6 +1864,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       '범위 <code>read:user</code> + <code>user:follow</code>가 미리 선택되어 있습니다. 페이지 하단으로 스크롤하여 <strong>Generate token</strong>을 클릭하세요.',
     btnCreateToken: "GitHub 토큰 페이지 열기",
+    btnOAuthConnect: "GitHub로 로그인",
+    btnManualLogin: "대신 개인 액세스 토큰 사용",
+    btnManualLoginBack: "뒤로",
     tokenStep2Title: "토큰 복사",
     tokenStep2Desc: "<code>ghp_</code>로 시작합니다",
     tokenStep3Title: "붙여넣고 연결",
@@ -2008,6 +2043,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Gli ambiti <code>read:user</code> + <code>user:follow</code> sono preselezionati. Scorri fino in fondo alla pagina e clicca su <strong>Generate token</strong>.',
     btnCreateToken: "Apri la pagina dei token di GitHub",
+    btnOAuthConnect: "Accedi con GitHub",
+    btnManualLogin: "Usa un token di accesso personale",
+    btnManualLoginBack: "Indietro",
     tokenStep2Title: "Copia il token",
     tokenStep2Desc: "Inizia con <code>ghp_</code>",
     tokenStep3Title: "Incolla e connetti",
@@ -2184,6 +2222,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       '<code>read:user</code> + <code>user:follow</code> kapsamları önceden seçilidir. Sayfanın en altına kaydırın ve <strong>Generate token</strong> düğmesine tıklayın.',
     btnCreateToken: "GitHub token sayfasını aç",
+    btnOAuthConnect: "GitHub ile giriş yap",
+    btnManualLogin: "Bunun yerine kişisel erişim belirteci kullan",
+    btnManualLoginBack: "Geri",
     tokenStep2Title: "Tokenı kopyalayın",
     tokenStep2Desc: "<code>ghp_</code> ile başlar",
     tokenStep3Title: "Yapıştır ve bağlan",
@@ -2360,6 +2401,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Các phạm vi <code>read:user</code> + <code>user:follow</code> đã được chọn sẵn. Cuộn xuống cuối trang và nhấp vào <strong>Generate token</strong>.',
     btnCreateToken: "Mở trang token GitHub",
+    btnOAuthConnect: "Đăng nhập bằng GitHub",
+    btnManualLogin: "Dùng mã truy cập cá nhân",
+    btnManualLoginBack: "Quay lại",
     tokenStep2Title: "Sao chép token",
     tokenStep2Desc: "Bắt đầu bằng <code>ghp_</code>",
     tokenStep3Title: "Dán và kết nối",
@@ -2536,6 +2580,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'Zakresy <code>read:user</code> + <code>user:follow</code> są wstępnie zaznaczone. Przewiń na dół strony i kliknij <strong>Generate token</strong>.',
     btnCreateToken: "Otwórz stronę tokenów GitHub",
+    btnOAuthConnect: "Zaloguj się przez GitHub",
+    btnManualLogin: "Użyj osobistego tokenu dostępu",
+    btnManualLoginBack: "Wróć",
     tokenStep2Title: "Skopiuj token",
     tokenStep2Desc: "Zaczyna się od <code>ghp_</code>",
     tokenStep3Title: "Wklej i połącz",
@@ -2712,6 +2759,9 @@ const TRANSLATIONS = {
     tokenStep1Desc:
       'De scopes <code>read:user</code> + <code>user:follow</code> zijn vooraf geselecteerd. Scroll naar beneden en klik op <strong>Generate token</strong>.',
     btnCreateToken: "Open GitHub tokenpagina",
+    btnOAuthConnect: "Inloggen met GitHub",
+    btnManualLogin: "Gebruik in plaats daarvan een persoonlijk toegangstoken",
+    btnManualLoginBack: "Terug",
     tokenStep2Title: "Kopieer de token",
     tokenStep2Desc: "Begint met <code>ghp_</code>",
     tokenStep3Title: "Plak en verbind",

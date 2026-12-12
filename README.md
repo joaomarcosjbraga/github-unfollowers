@@ -11,7 +11,7 @@
 
 ---
 
-**GitHub Unfollowers** utiliza a API oficial do GitHub para analisar suas conexões — sem servidores de terceiros, sem coleta de dados. Tudo acontece localmente no seu navegador.
+**GitHub Unfollowers** utiliza a API oficial do GitHub para analisar suas conexões. As listas são consultadas e processadas no navegador; o login OAuth opcional usa um backend próprio apenas para trocar o código de autorização, sem armazenar tokens ou dados de perfil.
 
 > Gerencie sua rede do GitHub sem sair do navegador.
 
@@ -65,6 +65,7 @@
 - Cache local com Chrome Storage API
 - Rate-limit awareness com retry automático
 - Virtual scroll para listas grandes (50+)
+- Login OAuth com PKCE e troca de código no backend
 - Atalhos de teclado e navegação por setas
 - Acessibilidade com ARIA roles e focus trap
 
@@ -105,9 +106,8 @@
 ## Como Usar
 
 1. Abra a extensão na barra de ferramentas do Chrome
-2. Crie um token no GitHub com os escopos `read:user` + `user:follow`
-3. Cole o token e clique em **Conectar**
-4. Navegue pelas abas:
+2. Clique em **Entrar com GitHub**; alternativamente, crie um token com os escopos `read:user` + `user:follow` e use o formulário manual
+3. Navegue pelas abas:
 
 | Aba | Descrição |
 | --- | --- |
@@ -115,8 +115,19 @@
 | **Mútuos** | Seguidores que também você segue |
 | **Não sigo** | Te seguem, mas você não segue de volta |
 
-5. Use o campo de busca para filtrar por username
-6. Clique em **Parar** para deixar de seguir ou **Seguir** para seguir de volta
+4. Use o campo de busca para filtrar por username
+5. Clique em **Parar** para deixar de seguir ou **Seguir** para seguir de volta
+
+### Backend OAuth
+
+O backend está no repositório separado [`unfollowers-api`](../unfollowers-api), usa apenas módulos nativos do Node.js (20.6 ou superior) e deve ser clonado ao lado deste projeto. Para executá-lo localmente:
+
+1. Crie uma OAuth App nas configurações do GitHub. Configure o callback como `http://localhost:3000/auth/callback` para desenvolvimento.
+2. Copie `../unfollowers-api/.env.example` para `../unfollowers-api/.env`. Preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `EXTENSION_IDS`. O ID da extensão aparece em `chrome://extensions` com o modo de desenvolvedor ativo.
+3. Execute `cd ../unfollowers-api && npm run start:local`.
+4. Para apontar a extensão ao backend local, mantenha `OAUTH_BACKEND_URL` em `src/constants.js` como `http://localhost:3000`. Para publicar, use uma URL HTTPS, atualize essa constante e a permissão de host em `manifest.json`, configure `PUBLIC_BASE_URL` e permita o ID publicado em `EXTENSION_IDS`.
+
+O client secret fica exclusivamente no ambiente do backend. Não o coloque na extensão, no Git ou em tickets. A extensão usa PKCE, estado aleatório e um ticket de uso único; o backend mantém apenas o código OAuth temporariamente em memória. As chamadas subsequentes à API do GitHub continuam sendo feitas diretamente pela extensão. O login OAuth só estará disponível para usuários após o backend ser hospedado e a URL HTTPS ser configurada na extensão.
 
 ### Atalhos de Teclado
 
@@ -139,6 +150,7 @@
 | JavaScript (ES Modules) | Lógica principal — sem bundler, sem build |
 | Chrome Extensions Manifest V3 | Service worker, popup, storage |
 | GitHub REST API | Dados de seguidores e seguindo |
+| Node.js | Troca do código OAuth no backend |
 | Chrome Storage API | Persistência local de dados |
 
 ---
@@ -158,6 +170,7 @@ github-unfollowers/
 │   │   └── import.js       Lógica da página de importação
 │   ├── app.js              Lógica principal, eventos, follow/unfollow
 │   ├── api.js              GitHub REST API com retry, rate-limit, ETag cache
+│   ├── oauth.js            Login OAuth com PKCE
 │   ├── ui.js               Renderização, histórico, whitelist, virtual scroll
 │   ├── background.js       Service worker — detecta mudanças em segundo plano
 │   ├── store.js            Estado global compartilhado
@@ -181,7 +194,7 @@ github-unfollowers/
 
 ## Privacidade
 
-O GitHub Unfollowers **não** coleta, armazena ou compartilha nenhum dado pessoal. Todos os dados são obtidos diretamente da API oficial do GitHub e processados localmente no seu navegador.
+O GitHub Unfollowers não coleta listas de seguidores nem resultados. Esses dados são obtidos diretamente da API oficial do GitHub e processados localmente no navegador. Se o login OAuth estiver habilitado, o backend configurado pelo operador recebe o código de autorização e o troca temporariamente por um token; não persiste o token ou dados de perfil. O token é então salvo localmente pela extensão. Consulte a [Política de Privacidade](privacy-policy.md) para detalhes.
 
 📄 [Política de Privacidade](https://joaomjbraga.github.io/github-unfollowers/privacy-policy)
 

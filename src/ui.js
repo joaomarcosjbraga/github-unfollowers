@@ -485,7 +485,9 @@ export function renderList(state, actions = {}) {
     const banner = $("unfollowable-banner");
     const bannerText = $("unfollowable-text");
     bannerText.textContent = t("unfollowableBanner", { count: activeUnfollowableCount });
-    $("btn-unfollowable-toggle").textContent = state.showUnfollowable ? t("btnHide") : t("btnShow");
+    const toggleButton = $("btn-unfollowable-toggle");
+    toggleButton.textContent = state.showUnfollowable ? t("btnHide") : t("btnShow");
+    toggleButton.setAttribute("aria-expanded", String(state.showUnfollowable));
     banner.classList.remove("hidden");
   } else {
     $("unfollowable-banner")?.classList.add("hidden");

@@ -8,32 +8,34 @@
 }
 
 :root {
-  /* iOS dark system palette — preto verdadeiro de base, cards elevados em
-     camadas (igual Settings.app), texto em alfa sobre preto (não cinza fixo),
-     pra continuar legível em qualquer camada de elevação. */
-  --bg-canvas: #000000;
-  --bg-card: #1c1c1e;
-  --bg-elevated: #2c2c2e;
-  --bg-elevated-2: #3a3a3c;
+  --bg-canvas: #0d1117;
+  --bg-card: #161b2c;
+  --bg-elevated: #1c2336;
+  --bg-elevated-2: #252d43;
+  --brand-background: linear-gradient(135deg, #2d2a55 0%, #161b2c 55%, #0d1117 100%);
 
-  --separator: rgba(255, 255, 255, 0.08);
-  --separator-opaque: #38383a;
+  --separator: rgba(140, 203, 255, 0.1);
+  --separator-opaque: #141827;
 
   --text-primary: #ffffff;
   --text-secondary: rgba(235, 235, 245, 0.6);
   --text-tertiary: rgba(235, 235, 245, 0.3);
 
-  /* Cores de sistema iOS (dark palette oficial) */
-  --accent: #30d158;
-  --accent-hover: #28b14b;
-  --accent-emphasis: #32d74b;
+  --accent: #a7f3a0;
+  --accent-hover: #2ec4a6;
+  --accent-emphasis: #2ec4a6;
+  --accent-foreground: #0d1117;
+  --accent-gradient: linear-gradient(135deg, #a7f3a0 0%, #2ec4a6 100%);
+  --accent-muted: rgba(167, 243, 160, 0.14);
   --danger: #ff453a;
   --danger-hover: #ff6961;
   --danger-muted: rgba(255, 69, 58, 0.15);
-  --blue: #0a84ff;
-  --blue-light: #409cff;
-  --tag-bg: rgba(10, 132, 255, 0.16);
-  --tag-text: #409cff;
+  --coral: #f0609e;
+  --coral-muted: rgba(240, 96, 158, 0.14);
+  --blue: #8ccbff;
+  --blue-light: #6e7bff;
+  --tag-bg: rgba(110, 123, 255, 0.16);
+  --tag-text: #8ccbff;
   --orange: #ff9f0a;
 
   --radius: 10px;
@@ -63,7 +65,7 @@ body {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: rgba(28, 28, 30, 0.78);
+  background: rgba(22, 27, 44, 0.82);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   position: relative;
@@ -143,9 +145,30 @@ body {
   min-height: 100%;
   padding: 0 16px;
   gap: 10px;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(48, 209, 88, 0.08), transparent 60%),
-    var(--bg-canvas);
+  background: var(--brand-background);
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.login-brand-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.login-brand-title {
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+#screen-token:has(.manual-login[open]) .login-brand {
+  display: none;
 }
 
 .field-group {
@@ -186,6 +209,34 @@ body {
   margin-top: 14px;
   width: 100%;
 }
+.manual-login {
+  width: 100%;
+}
+#screen-token:has(.manual-login[open]) #btn-oauth-connect {
+  display: none;
+}
+.manual-login > summary {
+  display: flex;
+  justify-content: center;
+  list-style: none;
+  cursor: pointer;
+}
+.manual-login > summary::-webkit-details-marker {
+  display: none;
+}
+.manual-login-back-label,
+.manual-login[open] .manual-login-open-label {
+  display: none;
+}
+.manual-login[open] .manual-login-back-label {
+  display: inline;
+}
+.manual-token-content {
+  padding-top: 10px;
+}
+.manual-token-content .token-steps {
+  margin-top: 0;
+}
 .token-step {
   display: flex;
   gap: 12px;
@@ -207,7 +258,7 @@ body {
   height: 22px;
   border-radius: 50%;
   background: var(--accent);
-  color: #04240f;
+  color: var(--accent-foreground);
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -264,8 +315,8 @@ body {
   opacity: 0.85;
 }
 .btn-primary {
-  background: var(--accent);
-  color: #04240f;
+  background: var(--accent-gradient);
+  color: var(--accent-foreground);
   width: 100%;
   margin-top: 16px;
   padding: 12px 16px;
@@ -308,8 +359,8 @@ body {
   cursor: not-allowed;
 }
 .btn-primary-sm {
-  background: var(--accent);
-  color: #04240f;
+  background: var(--accent-gradient);
+  color: var(--accent-foreground);
   font-size: 12px;
   padding: 5px 11px;
   border-radius: var(--radius-pill);
@@ -418,7 +469,7 @@ body {
   transition: background 0.15s;
 }
 .follow-all-btn:active {
-  background: rgba(50, 215, 75, 0.14);
+  background: var(--accent-muted);
 }
 
 /* Quando o estado "tudo certo" ou "nenhum resultado" está visível, o card
@@ -546,8 +597,8 @@ body {
 .badge-new {
   font-size: 9px;
   font-weight: 700;
-  color: #04240f;
-  background: var(--accent-emphasis);
+  color: var(--accent-foreground);
+  background: var(--accent-gradient);
   padding: 2px 6px;
   border-radius: var(--radius-pill);
   flex-shrink: 0;
@@ -606,7 +657,7 @@ body {
 }
 .progress-bar {
   height: 100%;
-  background: var(--accent-emphasis);
+  background: var(--accent-gradient);
   border-radius: var(--radius-pill);
   transition: width 0.3s;
 }
@@ -1014,8 +1065,8 @@ body {
   animation: toastIn 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .toast.toast-success {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-gradient);
+  color: var(--accent-foreground);
 }
 @keyframes toastIn {
   from {
@@ -1042,6 +1093,7 @@ body {
    ═══════════════════════════════════════════════════════════════ */
 
 [data-theme="light"] {
+  --brand-background: linear-gradient(135deg, #e9e7ff 0%, #f2f2f7 55%, #ffffff 100%);
   --bg-canvas:    #f2f2f7;
   --bg-card:      #ffffff;
   --bg-elevated:  #e5e5ea;
@@ -1054,16 +1106,21 @@ body {
   --text-secondary: rgba(60,60,67,0.6);
   --text-tertiary:  rgba(60,60,67,0.3);
 
-  --accent:          #34c759;
-  --accent-hover:    #28a745;
-  --accent-emphasis: #28cd41;
+  --accent:          #2ec4a6;
+  --accent-hover:    #249d86;
+  --accent-emphasis: #176f60;
+  --accent-foreground: #0d1117;
+  --accent-gradient: linear-gradient(135deg, #a7f3a0 0%, #2ec4a6 100%);
+  --accent-muted:    rgba(46, 196, 166, 0.14);
   --danger:          #ff3b30;
   --danger-hover:    #d70015;
   --danger-muted:    rgba(255,59,48,0.12);
-  --blue:            #007aff;
-  --blue-light:      #0a84ff;
-  --tag-bg:          rgba(0,122,255,0.12);
-  --tag-text:        #007aff;
+  --coral:           #b83e72;
+  --coral-muted:     rgba(184, 62, 114, 0.12);
+  --blue:            #5263c8;
+  --blue-light:      #5263c8;
+  --tag-bg:          rgba(82, 99, 200, 0.12);
+  --tag-text:        #5263c8;
   --orange:          #ff9500;
 }
 
@@ -1200,12 +1257,12 @@ body {
 }
 
 .history-badge--unfollowed {
-  background: var(--danger-muted);
-  color: var(--danger-hover);
+  background: var(--coral-muted);
+  color: var(--coral);
 }
 
 .history-badge--followed {
-  background: rgba(48, 209, 88, 0.14);
+  background: var(--accent-muted);
   color: var(--accent-emphasis);
 }
 
@@ -1215,8 +1272,8 @@ body {
 }
 
 .history-badge--not_following_back {
-  background: rgba(139, 148, 158, 0.15);
-  color: var(--text-secondary);
+  background: var(--tag-bg);
+  color: var(--tag-text);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1240,36 +1297,59 @@ body {
    ═══════════════════════════════════════════════════════════════ */
 
 .unfollowable-banner {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  margin: 0 12px 6px;
-  background: rgba(255, 159, 10, 0.08);
-  border: 1px solid rgba(255, 159, 10, 0.18);
-  border-radius: var(--radius);
+  padding: 8px 10px;
+  margin: 4px 12px 8px;
+  background: var(--bg-card);
+  border-radius: 6px;
 }
 .unfollowable-text {
   font-size: 12px;
-  color: var(--orange);
-  line-height: 1.3;
+  color: var(--text-primary);
+  line-height: 1.4;
+  font-weight: 400;
+  min-width: 0;
 }
 .btn-unfollowable-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
   font-size: 12px;
   font-weight: 600;
   color: var(--orange);
   background: transparent;
   border: none;
   cursor: pointer;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
+  padding: 4px 2px;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.15s;
+  transition: opacity 0.15s;
 }
-.btn-unfollowable-toggle:hover {
-  background: rgba(255, 159, 10, 0.15);
+.btn-unfollowable-toggle::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-top: -2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+.btn-unfollowable-toggle[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+.btn-unfollowable-toggle:hover,
+.btn-unfollowable-toggle:active {
+  opacity: 0.75;
+}
+.btn-unfollowable-toggle:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
 }
 .badge-unfollowable {
   font-size: 9px;

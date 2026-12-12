@@ -17,49 +17,50 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        background: var(--bg-canvas);
+        background: var(--brand-background);
+        background-attachment: fixed;
       }
       .import-page {
         width: 100%;
-        max-width: 560px;
+        max-width: 640px;
         margin: 0 auto;
-        padding: 40px 24px 56px;
+        padding: 32px 24px 40px;
         display: flex;
         flex-direction: column;
-        gap: 24px;
+        gap: 22px;
         box-sizing: border-box;
       }
       .page-header {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
         text-align: center;
       }
       .page-logo {
         border-radius: 16px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--separator);
       }
       .page-title {
         margin: 0;
-        font-size: 24px;
+        font-size: clamp(24px, 4vw, 30px);
         font-weight: 800;
-        letter-spacing: -0.3px;
+        letter-spacing: -0.5px;
       }
       .page-subtitle {
         margin: 0;
-        font-size: 13.5px;
+        font-size: 14px;
         color: var(--text-secondary);
-        max-width: 420px;
-        line-height: 1.5;
+        max-width: 460px;
+        line-height: 1.6;
       }
 
       .stepper {
         display: flex;
         justify-content: center;
-        gap: 44px;
+        gap: 64px;
         list-style: none;
-        margin: 4px 0 0;
+        margin: 0;
         padding: 0;
       }
       .step {
@@ -108,8 +109,8 @@
         color: var(--text-primary);
       }
       .step.done .step-dot {
-        background: var(--accent);
-        color: #04240f;
+        background: var(--accent-gradient);
+        color: var(--accent-foreground);
       }
       .step.done::after {
         background: var(--accent);
@@ -121,48 +122,63 @@
       .card {
         background: var(--bg-card);
         border: 1px solid var(--separator);
-        border-radius: 20px;
-        padding: 32px 24px;
+        border-radius: 22px;
+        padding: 32px;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 16px;
+        gap: 18px;
         text-align: center;
       }
       .drop-card {
-        border: 1.5px dashed var(--separator-opaque);
-        transition: border-color 0.2s, background 0.2s, transform 0.15s;
+        width: 100%;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background:
+          linear-gradient(145deg, rgba(110, 123, 255, 0.07), transparent 58%),
+          var(--bg-card);
+        border: 1px dashed rgba(140, 203, 255, 0.32);
+        padding: 32px 28px;
+        transition: border-color 0.2s, background 0.2s, transform 0.15s, box-shadow 0.2s;
       }
       .drop-card.dragover {
         border-color: var(--blue);
         background: var(--tag-bg);
-        transform: scale(1.015);
+        transform: translateY(-2px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+      }
+      .drop-card:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 4px;
       }
       .drop-icon {
-        width: 60px;
-        height: 60px;
+        width: 72px;
+        height: 72px;
         border-radius: 50%;
-        background: var(--bg-elevated);
-        color: var(--text-secondary);
+        background: var(--tag-bg);
+        color: var(--blue);
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: background 0.2s, color 0.2s;
+        box-shadow: inset 0 0 0 1px rgba(140, 203, 255, 0.14);
+        transition: background 0.2s, color 0.2s, transform 0.2s;
       }
       .drop-card.dragover .drop-icon {
         background: var(--bg-elevated-2);
-        color: var(--blue);
+        transform: translateY(-2px);
       }
       .drop-hint {
         margin: 0;
-        font-size: 12.5px;
-        color: var(--text-tertiary);
+        max-width: 360px;
+        font-size: 14px;
+        color: var(--text-secondary);
+        line-height: 1.5;
       }
       .import-page .btn-primary {
-        margin-top: 0;
-        width: 100%;
+        margin-top: 2px;
+        width: min(100%, 360px);
       }
-
       .file-card {
         flex-direction: row;
         justify-content: flex-start;
@@ -218,8 +234,9 @@
         width: 64px;
         height: 64px;
         border-radius: 50%;
-        background: rgba(48, 209, 88, 0.15);
-        color: var(--accent);
+        background: var(--accent-muted);
+        color: var(--accent-emphasis);
+        box-shadow: 0 0 0 1px rgba(167, 243, 160, 0.12);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -261,10 +278,17 @@
       }
       @media (max-width: 420px) {
         .import-page {
-          padding: 28px 16px 40px;
+          padding: 32px 16px 40px;
+          gap: 24px;
         }
         .stepper {
-          gap: 32px;
+          gap: 36px;
+        }
+        .card {
+          padding: 28px 20px;
+        }
+        .drop-card {
+          padding: 32px 20px;
         }
       }
     </style>
@@ -292,16 +316,22 @@
         </li>
       </ol>
 
-      <div id="dropzone" class="card drop-card" role="button" tabindex="0">
-        <input type="file" id="file-input" accept=".json,application/json" />
+      <input type="file" id="file-input" accept=".json,application/json" hidden />
+      <button
+        id="dropzone"
+        class="card drop-card"
+        type="button"
+        aria-labelledby="pick-label"
+        aria-describedby="drop-hint"
+      >
         <div class="drop-icon" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M4.75 6.25a.75.75 0 0 1 .75-.75h1.5v-1.5h-1.5a.75.75 0 0 1 0-1.5h2.25A1.75 1.75 0 0 1 9.5 4.25v3.97l1.22-1.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734l-2.5 2.5a.75.75 0 0 1-1.06 0l-2.5-2.5a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l1.22 1.22V4.25a.25.25 0 0 0-.25-.25h-2.25a.75.75 0 0 1-.75-.75ZM3 10.75a.75.75 0 0 1 .75.75 2.5 2.5 0 0 0 2.5 2.5h3.5a2.5 2.5 0 0 0 2.5-2.5.75.75 0 0 1 1.5 0 4 4 0 0 1-4 4h-3.5a4 4 0 0 1-4-4 .75.75 0 0 1 .75-.75Z"/>
+            <path d="M8 1.25a.75.75 0 0 1 .53.22l3.25 3.25a.75.75 0 1 1-1.06 1.06L8.75 3.56V8.5a.75.75 0 0 1-1.5 0V3.56L5.28 5.78a.75.75 0 1 1-1.06-1.06l3.25-3.25A.75.75 0 0 1 8 1.25ZM3 10.25a.75.75 0 0 1 .75.75v1.25c0 .55.45 1 1 1h6.5c.55 0 1-.45 1-1V11a.75.75 0 0 1 1.5 0v1.25a2.5 2.5 0 0 1-2.5 2.5h-6.5a2.5 2.5 0 0 1-2.5-2.5V11a.75.75 0 0 1 .75-.75Z"/>
           </svg>
         </div>
-        <button type="button" class="btn btn-primary" id="btn-pick" data-i18n="importFilePick">Escolher arquivo</button>
-        <p class="drop-hint" data-i18n="importFileDragHint">ou arraste e solte o arquivo .json aqui</p>
-      </div>
+        <span class="drop-hint" id="drop-hint" data-i18n="importFileDragHint">ou arraste e solte o arquivo .json aqui</span>
+        <span class="btn btn-primary" id="pick-label" data-i18n="importFilePick">Escolher arquivo</span>
+      </button>
 
       <div id="file-box" class="card file-card hidden">
         <div class="file-icon" aria-hidden="true">
