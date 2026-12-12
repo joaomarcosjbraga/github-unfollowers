@@ -1,14 +1,11 @@
 import { getStorage, setStorage } from "./storage.js";
 
 const LOCALE_KEY = "locale_v1";
-export const SUPPORTED_LOCALES = [
-  "pt", "en", "zh", "es", "hi", "ar", "fr", "de", "ja", "ru", "ko", "it", "tr", "vi", "pl", "nl",
-];
+export const SUPPORTED_LOCALES = ["pt", "en"];
 const DEFAULT = "pt";
 const LOCALE_MAP = {
-  pt: "pt-BR", en: "en", zh: "zh-CN", es: "es", hi: "hi", ar: "ar",
-  fr: "fr", de: "de", ja: "ja", ru: "ru", ko: "ko",
-  it: "it", tr: "tr", vi: "vi", pl: "pl", nl: "nl",
+  pt: "pt-BR",
+  en: "en",
 };
 
 /**

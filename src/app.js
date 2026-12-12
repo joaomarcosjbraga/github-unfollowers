@@ -805,19 +805,16 @@ async function handleExport() {
 /** @type {Record<string, string>} */
 /** @type {Record<string,string>} */
 const LANG_LABELS = {
-  pt: "PT", en: "EN", zh: "中文", es: "ES", hi: "हिन्दी", ar: "العربية",
-  fr: "FR", de: "DE", ja: "日本語", ru: "RU", ko: "한국어",
-  it: "IT", tr: "TR", vi: "VI", pl: "PL", nl: "NL",
+  pt: "Português (Brasil)",
+  en: "English",
 };
 
 // ── Language Picker ──
 
 /** @type {Record<string,string>} */
 const LANG_ENGLISH_NAMES = {
-  pt: "Portuguese", en: "English", zh: "Chinese", es: "Spanish",
-  hi: "Hindi", ar: "Arabic", fr: "French", de: "German",
-  ja: "Japanese", ru: "Russian", ko: "Korean", it: "Italian",
-  tr: "Turkish", vi: "Vietnamese", pl: "Polish", nl: "Dutch",
+  pt: "Brazilian Portuguese",
+  en: "English",
 };
 
 function openLanguagePicker() {
