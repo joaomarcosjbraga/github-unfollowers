@@ -943,7 +943,7 @@ async function completeOAuthLogin(token, user) {
 
 async function handleOAuthConnect() {
   btnOAuthConnect.disabled = true;
-  btnOAuthConnect.textContent = t("connectChecking");
+  btnOAuthConnect.textContent = t("connectWakingBackend");
   $("connect-error").classList.add("hidden");
   oauthLoginCompletedToken = null;
 
@@ -951,9 +951,12 @@ async function handleOAuthConnect() {
     const response = await sendBackgroundMessage({ type: "oauth-login" });
     if (!response?.ok || !response.user) {
       const stages = new Set([
-        "authorization", "callback_url", "state", "authorization_denied", "ticket",
+        "backend_wake", "authorization", "callback_url", "state", "authorization_denied", "ticket",
         "exchange_network", "exchange", "exchange_response", "github_user",
       ]);
+      if (response?.oauthStage === "backend_wake") {
+        throw new Error(t("oauthBackendWakeFailed"));
+      }
       const stage = stages.has(response?.oauthStage) ? response.oauthStage : null;
       const status = Number.isInteger(response?.httpStatus) ? ` HTTP ${response.httpStatus}` : "";
       const diagnostic = stage ? ` [${stage}${status}]` : "";

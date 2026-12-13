@@ -22,6 +22,7 @@ const TRANSLATIONS = {
     btnManualLogin: "Usar token pessoal manualmente",
     btnManualLoginBack: "Voltar",
     oauthConnectError: "Não foi possível entrar com GitHub. Tente novamente ou use um token pessoal.",
+    oauthBackendWakeFailed: "O servidor de autenticação está demorando para iniciar. Aguarde um momento e tente novamente.",
     tokenStep2Title: "Copie o token",
     tokenStep2Desc: "Começa com <code>ghp_</code>",
     tokenStep3Title: "Cole e conecte",
@@ -165,6 +166,7 @@ const TRANSLATIONS = {
 
     // -- Connect flow --
     connectChecking: "Verificando...",
+    connectWakingBackend: "Acordando servidor...",
     connectErrorNoToken: "Cole seu Personal Access Token acima.",
     connectErrorExpired: "Token inválido ou expirado. Gere um novo token.",
     connectErrorSession:
@@ -228,6 +230,7 @@ const TRANSLATIONS = {
     btnManualLogin: "Use a personal access token instead",
     btnManualLoginBack: "Back",
     oauthConnectError: "Could not sign in with GitHub. Try again or use a personal access token.",
+    oauthBackendWakeFailed: "The authentication server is taking too long to start. Please wait a moment and try again.",
     tokenStep2Title: "Copy the token",
     tokenStep2Desc: "Starts with <code>ghp_</code>",
     tokenStep3Title: "Paste & connect",
@@ -358,6 +361,7 @@ const TRANSLATIONS = {
     cancellingLabel: "Cancelling...",
 
     connectChecking: "Verifying...",
+    connectWakingBackend: "Waking up server...",
     connectErrorNoToken: "Paste your Personal Access Token above.",
     connectErrorExpired: "Invalid or expired token. Generate a new one.",
     connectErrorSession:

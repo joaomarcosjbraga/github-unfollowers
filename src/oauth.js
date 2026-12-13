@@ -1,11 +1,48 @@
 import { OAUTH_BACKEND_URL } from "./constants.js";
 import { t } from "./i18n.js";
 
+const BACKEND_WAKE_TIMEOUT_MS = 90_000;
+const BACKEND_HEALTH_TIMEOUT_MS = 12_000;
+const BACKEND_HEALTH_RETRY_MS = 3_000;
+
 function oauthError(stage, httpStatus) {
   const error = new Error(t("oauthConnectError"));
   error.oauthStage = stage;
   if (Number.isInteger(httpStatus)) error.httpStatus = httpStatus;
   return error;
+}
+
+async function waitForBackend() {
+  const deadline = Date.now() + BACKEND_WAKE_TIMEOUT_MS;
+  let lastError = new Error("OAuth backend health check timed out.");
+
+  while (Date.now() < deadline) {
+    try {
+      const remaining = deadline - Date.now();
+      const response = await fetch(new URL("/health", OAUTH_BACKEND_URL), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(Math.min(BACKEND_HEALTH_TIMEOUT_MS, remaining)),
+      });
+
+      if (response.ok) {
+        const health = await response.json().catch(() => null);
+        if (health?.status === "ok") return;
+        lastError = new Error("OAuth backend returned an unexpected health response.");
+      } else {
+        lastError = new Error(`OAuth backend health check returned HTTP ${response.status}.`);
+      }
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("OAuth backend health check failed.");
+    }
+
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(BACKEND_HEALTH_RETRY_MS, remaining)));
+    }
+  }
+
+  console.error("OAuth backend did not become ready:", lastError);
+  throw oauthError("backend_wake");
 }
 
 function randomBase64Url(byteLength) {
@@ -41,6 +78,8 @@ function launchAuthFlow(url) {
  * @returns {Promise<string>}
  */
 export async function connectWithGitHub() {
+  await waitForBackend();
+
   const state = randomBase64Url(32);
   const verifier = randomBase64Url(32);
   const challenge = await createCodeChallenge(verifier);
