@@ -220,6 +220,7 @@ function handleExtensionMessage(message, sender, sendResponse) {
         error: error.message || "Extension request failed.",
         oauthStage: error.oauthStage,
         httpStatus: error.httpStatus,
+        oauthDetail: error.oauthDetail,
       });
     });
     return true;

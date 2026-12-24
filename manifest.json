@@ -1,11 +1,15 @@
 {
   "manifest_version": 3,
   "name": "GitHub Unfollowers",
-  "version": "1.6.1",
+  "version": "1.7.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxtg7lH6yk/RMj+OGr0izt6JsH9LHBql7VwM/mz21L6aUIRkqJfjxu70v+HTs+ND0wS+KOXfFZDm3aRSs3slhinIYYi4tEQfXrS847n2QKQOTEvNHVx5jlMzt288ZFDVWVrptenXH1Q4HLvhl85wRnNKCrlzM177R5zVGOUPNjKdvNPvfCn9G2Dw9PktNoUYMbpiIGHL5GTj06udpTcIR13bfsN6c+UnBtuX+721pISPFDxS2Tpil9tXSUztxEUetHMcgSr2iT0Wy+qYotiUZEP1Bigbjke+ynS/bNC8hNBPrlviGdRp3tkpSZ3KL3+G+exOPf+Ph03L333jpnHU0BQIDAQAB",
   "description": "Descubra quem não te segue de volta, quem você não segue e seus seguidores mútuos no GitHub.",
   "author": "João M J Braga",
   "permissions": ["storage", "alarms", "identity"],
-  "host_permissions": ["https://api.github.com/*", "https://github.com/*", "https://unfollowers-api-icys.onrender.com/*"],
+  "host_permissions": ["https://api.github.com/*", "https://github.com/*", "https://avatars.githubusercontent.com/*", "https://unfollowers-api-icys.onrender.com/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: blob: https://avatars.githubusercontent.com;"
+  },
   "background": {
     "service_worker": "src/background.js",
     "type": "module"

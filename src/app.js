@@ -7,7 +7,16 @@ import { computeRelationshipLists, sleep, escHtml } from "./utils.js";
 import { STORAGE_KEYS, AUTO_REFRESH_MS, IS_DEV_MODE } from "./constants.js";
 import { addEvent, loadHistory, clearHistory, HISTORY_STORAGE_KEY } from "./history.js";
 import { loadWhitelist, addToWhitelist, removeFromWhitelist, WHITELIST_STORAGE_KEY } from "./whitelist.js";
-import { initTheme, toggleTheme, applyTheme, saveTheme } from "./theme.js";
+import {
+  initTheme,
+  toggleTheme,
+  applyTheme,
+  saveTheme,
+  loadCustomization,
+  saveCustomization,
+  applyCustomization,
+  DEFAULT_CUSTOMIZATION,
+} from "./theme.js";
 import { getConfig, setConfig, getScenarios } from "./dev.js";
 import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
 
@@ -39,6 +48,7 @@ const modalIcon = document.querySelector(".modal-icon");
 state.whitelist = new Set();
 /** @type {"dark"|"light"} */
 let currentTheme = "dark";
+let currentCustomization = { ...DEFAULT_CUSTOMIZATION };
 
 /** @type {number|null} */
 let refreshTimer = null;
@@ -85,11 +95,19 @@ async function persistState() {
 }
 
 /** @param {GHUser} user */
-function setUserHeader(user) {
+function setUserHeader(user, reloadAvatar = false) {
   const locale = getIntlLocale();
   $("header-user").href = `https://github.com/${user.login}`;
   $("header-login").textContent = user.login;
-  $("header-avatar").src = user.avatar_url;
+  const avatar = $("header-avatar");
+  avatar.alt = `@${user.login}`;
+  avatar.onerror = () => {
+    avatar.removeAttribute("src");
+  };
+  const separator = user.avatar_url.includes("?") ? "&" : "?";
+  avatar.src = reloadAvatar
+    ? `${user.avatar_url}${separator}refresh=${Date.now()}`
+    : user.avatar_url;
   $("header-followers").textContent = (user.followers ?? 0).toLocaleString(locale);
 }
 
@@ -234,7 +252,7 @@ async function handleWhitelistToggle(login) {
 
 let refreshInProgress = false;
 
-async function refreshUserData({ silent = false } = {}) {
+async function refreshUserData({ silent = false, reloadAvatar = false } = {}) {
   if (refreshInProgress) return;
   refreshInProgress = true;
 
@@ -246,7 +264,7 @@ async function refreshUserData({ silent = false } = {}) {
   try {
     const user = await api.fetchUser();
     state.user = user;
-    setUserHeader(user);
+    setUserHeader(user, reloadAvatar);
     if (!silent) ui.setProgress(15);
 
     if (!silent) ui.showLoading(t("loadingFollowing"));
@@ -719,7 +737,7 @@ async function handleRefresh() {
   state.user = null;
   resetViewState();
   chrome.action.setBadgeText({ text: "" });
-  await refreshUserData().catch(() => {});
+  await refreshUserData({ reloadAvatar: true }).catch(() => {});
 }
 
 async function handleLogout() {
@@ -851,6 +869,7 @@ function bindKeyboardShortcuts() {
       closeMenu();
       if (!modalOverlay.classList.contains("hidden")) { modalCancel.click(); return; }
       if (!$("lang-picker").classList.contains("hidden")) { closeLanguagePicker(); return; }
+      if (!$("customize-panel").classList.contains("hidden")) { closeCustomization(); return; }
     }
 
     if ($("screen-main").classList.contains("hidden")) return;
@@ -959,7 +978,10 @@ async function handleOAuthConnect() {
       }
       const stage = stages.has(response?.oauthStage) ? response.oauthStage : null;
       const status = Number.isInteger(response?.httpStatus) ? ` HTTP ${response.httpStatus}` : "";
-      const diagnostic = stage ? ` [${stage}${status}]` : "";
+      const detail = typeof response?.oauthDetail === "string" && response.oauthDetail
+        ? ` - ${response.oauthDetail}`
+        : "";
+      const diagnostic = stage ? ` [${stage}${status}${detail}]` : "";
       throw new Error(`${t("oauthConnectError")}${diagnostic}`);
     }
     const token = await getStorage(STORAGE_KEYS.token);
@@ -996,6 +1018,29 @@ function toggleMenu() {
 function closeMenu() {
   $("menu-dropdown").classList.remove("open");
   $("menu-overlay").classList.add("hidden");
+}
+
+function openCustomization() {
+  const panel = $("customize-panel");
+  panel.classList.remove("hidden");
+  syncCustomizationPanel();
+}
+
+function closeCustomization() {
+  $("customize-panel").classList.add("hidden");
+}
+
+function syncCustomizationPanel() {
+  document.querySelectorAll(".scene-card").forEach((card) => {
+    const active = card.dataset.scene === currentCustomization.scene;
+    card.classList.toggle("active", active);
+    card.setAttribute("aria-checked", active ? "true" : "false");
+  });
+}
+
+async function persistCustomization() {
+  await saveCustomization(currentCustomization);
+  syncCustomizationPanel();
 }
 
 /** @type {string|null} */
@@ -1111,6 +1156,19 @@ function bindEventListeners() {
     closeMenu();
     openLanguagePicker();
   });
+  $("btn-customize").addEventListener("click", openCustomization);
+  $("customize-close").addEventListener("click", closeCustomization);
+
+  document.querySelectorAll(".scene-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      currentCustomization.scene = card.dataset.scene || "classic";
+      persistCustomization().catch(console.error);
+    });
+  });
+  $("customize-reset").addEventListener("click", () => {
+    currentCustomization = { ...DEFAULT_CUSTOMIZATION };
+    persistCustomization().catch(console.error);
+  });
 
   // Language picker
   $("lang-picker-close").addEventListener("click", closeLanguagePicker);
@@ -1166,6 +1224,8 @@ async function init() {
 
   chrome.action.setBadgeText({ text: "" });
   currentTheme = await initTheme();
+  currentCustomization = await loadCustomization();
+  applyCustomization(currentCustomization);
   bindEventListeners();
   await api.initCache();
 

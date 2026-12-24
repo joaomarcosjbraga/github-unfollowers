@@ -5,10 +5,11 @@ const BACKEND_WAKE_TIMEOUT_MS = 90_000;
 const BACKEND_HEALTH_TIMEOUT_MS = 12_000;
 const BACKEND_HEALTH_RETRY_MS = 3_000;
 
-function oauthError(stage, httpStatus) {
+function oauthError(stage, httpStatus, detail) {
   const error = new Error(t("oauthConnectError"));
   error.oauthStage = stage;
   if (Number.isInteger(httpStatus)) error.httpStatus = httpStatus;
+  if (detail) error.oauthDetail = detail;
   return error;
 }
 
@@ -60,15 +61,29 @@ async function createCodeChallenge(verifier) {
 }
 
 function launchAuthFlow(url) {
-  return new Promise((resolve, reject) => {
+  const launch = () => new Promise((resolve, reject) => {
     chrome.identity.launchWebAuthFlow({ url, interactive: true }, (redirectUrl) => {
       if (chrome.runtime.lastError || !redirectUrl) {
-        console.error("OAuth launchWebAuthFlow failed:", chrome.runtime.lastError?.message || "No redirect URL.");
-        reject(oauthError("authorization"));
+        const detail = chrome.runtime.lastError?.message || "No redirect URL.";
+        console.error("OAuth launchWebAuthFlow failed:", detail);
+        reject(oauthError("authorization", undefined, detail));
         return;
       }
       resolve(redirectUrl);
     });
+  });
+
+  return launch().catch(async (error) => {
+    const detail = String(error.oauthDetail || "").toLowerCase();
+    const retryable = detail === "no redirect url."
+      || detail.includes("could not be loaded")
+      || detail.includes("network")
+      || detail.includes("timed out");
+    if (retryable) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return launch();
+    }
+    throw error;
   });
 }
 
@@ -90,17 +105,22 @@ export async function connectWithGitHub() {
   startUrl.searchParams.set("code_challenge", challenge);
 
   const callbackUrl = new URL(await launchAuthFlow(startUrl.href));
-  if (callbackUrl.origin !== new URL(redirectUri).origin || callbackUrl.pathname !== "/") {
+  const callbackParams = callbackUrl.searchParams.toString()
+    ? callbackUrl.searchParams
+    : new URLSearchParams(callbackUrl.hash.replace(/^#/, ""));
+  const redirectUrl = new URL(redirectUri);
+  if (callbackUrl.origin !== redirectUrl.origin
+    || (redirectUrl.pathname !== "/" && callbackUrl.pathname !== redirectUrl.pathname)) {
     throw oauthError("callback_url");
   }
-  if (callbackUrl.searchParams.get("state") !== state) {
+  if (callbackParams.get("state") !== state) {
     throw oauthError("state");
   }
-  if (callbackUrl.searchParams.has("error")) {
+  if (callbackParams.has("error")) {
     throw oauthError("authorization_denied");
   }
 
-  const ticket = callbackUrl.searchParams.get("ticket");
+  const ticket = callbackParams.get("ticket");
   if (!ticket) throw oauthError("ticket");
 
   let response;

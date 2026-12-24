@@ -67,11 +67,17 @@
       <div class="header">
         <a class="header-profile" id="header-user" href="#" target="_blank" rel="noopener">
           <img class="header-avatar" id="header-avatar" src="" alt="" />
-          <span class="header-login" id="header-login">...</span>
-          <span class="header-sep">•</span>
-          <span class="header-stats"><span id="header-followers">0</span> <span data-i18n="headerFollowers" data-i18n-html="true">seguidores</span></span>
+          <span class="header-profile-info">
+            <span class="header-login" id="header-login">...</span>
+            <span class="header-stats"><span id="header-followers">0</span> <span data-i18n="headerFollowers" data-i18n-html="true">seguidores</span></span>
+          </span>
         </a>
         <div class="header-actions">
+          <button class="btn btn-ghost" id="btn-customize" data-i18n-title="customizePanel" data-i18n-aria-label="customizePanel">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 1.25a.75.75 0 0 1 .75.75v.784a5.25 5.25 0 0 1 1.89.784l.554-.554a.75.75 0 1 1 1.06 1.06l-.554.555a5.25 5.25 0 0 1 .784 1.89h.784a.75.75 0 0 1 0 1.5h-.784a5.25 5.25 0 0 1-.784 1.89l.554.554a.75.75 0 1 1-1.06 1.06l-.555-.554a5.25 5.25 0 0 1-1.89.784v.784a.75.75 0 0 1-1.5 0v-.784a5.25 5.25 0 0 1-1.89-.784l-.554.554a.75.75 0 1 1-1.06-1.06l.554-.555a5.25 5.25 0 0 1-.784-1.89H2.25a.75.75 0 0 1 0-1.5h.784a5.25 5.25 0 0 1 .784-1.89l-.554-.554a.75.75 0 1 1 1.06-1.06l.555.554a5.25 5.25 0 0 1 1.89-.784V2a.75.75 0 0 1 .75-.75ZM8 5.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5ZM6.75 8a1.25 1.25 0 1 1 2.5 0 1.25 1.25 0 0 1-2.5 0Z"/>
+            </svg>
+          </button>
           <button class="btn btn-ghost" id="btn-menu" data-i18n-title="menuTheme">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
               <path d="M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/>
@@ -275,9 +281,6 @@
       </div>
     </div>
 
-    <!-- Dica de atalhos -->
-    <div class="shortcuts-hint" data-i18n="shortcutsHint">1·2·3 abas &nbsp;|&nbsp; / busca &nbsp;|&nbsp; H hist. &nbsp;|&nbsp; W wlist &nbsp;|&nbsp; T tema &nbsp;|&nbsp; Esc fecha</div>
-
     <!-- ── MENU DROPDOWN ── -->
     <div id="menu-overlay" class="menu-overlay hidden"></div>
     <div id="menu-dropdown" class="menu-dropdown" role="menu">
@@ -335,6 +338,42 @@
         </svg>
         <span data-i18n="menuLogout">Desconectar</span>
       </button>
+    </div>
+
+    <!-- ── PERSONALIZAÇÃO ── -->
+    <div id="customize-panel" class="customize-panel hidden" role="dialog" aria-modal="true" aria-labelledby="customize-title">
+      <div class="customize-header">
+        <span class="customize-title" id="customize-title">Personalizar painel</span>
+        <button id="customize-close" class="customize-close" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="customize-content">
+        <span class="customize-label">Cenário animado</span>
+        <div class="scene-grid" id="scene-grid" role="radiogroup" aria-label="Cenário animado">
+          <button class="scene-card" type="button" data-scene="classic" role="radio" aria-checked="false">
+            <span class="scene-preview scene-preview-classic"></span>
+            <span>Bela da noite</span>
+          </button>
+          <button class="scene-card" type="button" data-scene="desert" role="radio" aria-checked="false">
+            <span class="scene-preview scene-preview-desert"></span>
+            <span>Deserto</span>
+          </button>
+          <button class="scene-card" type="button" data-scene="desert2" role="radio" aria-checked="false">
+            <span class="scene-preview scene-preview-desert2"></span>
+            <span>Deserto 2</span>
+          </button>
+          <button class="scene-card" type="button" data-scene="fish" role="radio" aria-checked="false">
+            <span class="scene-preview scene-preview-fish"></span>
+            <span>Peixes</span>
+          </button>
+          <button class="scene-card" type="button" data-scene="cable" role="radio" aria-checked="true">
+            <span class="scene-preview scene-preview-cable"></span>
+            <span>Teleférico</span>
+          </button>
+        </div>
+
+        <button id="customize-reset" class="customize-reset" type="button">Restaurar padrão</button>
+      </div>
     </div>
 
     <!-- ── TOAST ── -->

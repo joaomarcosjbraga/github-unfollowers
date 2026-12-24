@@ -100,6 +100,7 @@ const TRANSLATIONS = {
 
     // -- Menu --
     menuTheme: "Alternar tema",
+    customizePanel: "Personalizar painel",
     menuRefresh: "Recarregar dados",
     menuExport: "Exportar dados",
     menuImport: "Importar dados",
@@ -124,9 +125,6 @@ const TRANSLATIONS = {
     langPickerTitle: "Seleccionar idioma",
     langPickerClose: "Fechar seletor de idioma",
     langPickerSearchPlaceholder: "Buscar idioma...",
-
-    shortcutsHint:
-      "1·2·3 abas  |  / busca  |  H hist.  |  W wlist  |  T tema  |  Esc fecha",
 
     // -- Dev panel --
     devTitle: "Simulação de Erros",
@@ -301,6 +299,7 @@ const TRANSLATIONS = {
     modalConfirmImport: "Yes, import",
 
     menuTheme: "Toggle theme",
+    customizePanel: "Customize panel",
     menuRefresh: "Refresh data",
     menuExport: "Export data",
     menuImport: "Import data",
@@ -325,9 +324,6 @@ const TRANSLATIONS = {
     langPickerTitle: "Select language",
     langPickerClose: "Close language selector",
     langPickerSearchPlaceholder: "Search language...",
-
-    shortcutsHint:
-      "1·2·3 tabs  |  / search  |  H history  |  W wlist  |  T theme  |  Esc close",
 
     devTitle: "Error Simulation",
     devDescription: "Select a scenario to simulate API behavior.",
