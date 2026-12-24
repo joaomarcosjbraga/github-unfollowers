@@ -18,42 +18,48 @@
       <details id="manual-login" class="manual-login">
         <summary class="btn btn-ghost manual-login-toggle">
           <span class="manual-login-open-label" data-i18n="btnManualLogin">Usar token pessoal manualmente</span>
-          <span class="manual-login-back-label" data-i18n="btnManualLoginBack">Voltar</span>
         </summary>
         <div class="manual-token-content">
+          <div class="manual-token-header">
+            <h2 id="manual-token-title" tabindex="-1" data-i18n="manualTokenTitle">Conectar com token pessoal</h2>
+          </div>
           <div class="token-steps">
             <div class="token-step">
               <span class="token-step-num">1</span>
               <div class="token-step-body">
-                <strong class="token-step-title" data-i18n="tokenStep1Title">Crie seu token</strong>
-                <span class="token-step-desc" data-i18n="tokenStep1Desc" data-i18n-html="true">Os escopos <code>read:user</code> + <code>user:follow</code> já vêm pré-selecionados. Role até o final da página e clique em <strong>Generate token</strong>.</span>
+                <strong class="token-step-title" data-i18n="tokenStep1Title">Crie o token no GitHub</strong>
+                <span class="token-step-desc" data-i18n="tokenStep1Desc" data-i18n-html="true">As permissões necessárias já vêm selecionadas. Clique em <strong>Generate token</strong>.</span>
+                <button class="btn btn-primary btn-create-token" id="btn-create-token" type="button" data-i18n="btnCreateToken">Criar token no GitHub</button>
+                <span class="token-page-status hidden" id="token-page-status" role="status" aria-live="polite"></span>
               </div>
             </div>
-            <button class="btn btn-primary btn-create-token" id="btn-create-token" type="button" data-i18n="btnCreateToken">Abrir página de tokens no GitHub</button>
             <div class="token-step">
               <span class="token-step-num">2</span>
               <div class="token-step-body">
                 <strong class="token-step-title" data-i18n="tokenStep2Title">Copie o token</strong>
-                <span class="token-step-desc" data-i18n="tokenStep2Desc" data-i18n-html="true">Começa com <code>ghp_</code></span>
+                <span class="token-step-desc" data-i18n="tokenStep2Desc">Copie-o logo após criar; o GitHub só o exibe uma vez.</span>
               </div>
             </div>
             <div class="token-step">
               <span class="token-step-num">3</span>
               <div class="token-step-body">
-                <strong class="token-step-title" data-i18n="tokenStep3Title">Cole e conecte</strong>
-                <span class="token-step-desc" data-i18n="tokenStep3Desc" data-i18n-html="true">No campo abaixo, clique em "Conectar"</span>
+                <strong class="token-step-title" data-i18n="tokenStep3Title">Cole o token abaixo</strong>
+                <span class="token-step-desc" data-i18n="tokenStep3Desc">Depois, conecte usando o botão abaixo.</span>
               </div>
             </div>
           </div>
           <div class="field-group">
-            <input class="field-input" id="token-input" type="password" data-i18n-placeholder="tokenInputPlaceholder" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+            <label class="field-label" for="token-input" data-i18n="tokenInputLabel">Token pessoal</label>
+            <input class="field-input" id="token-input" type="password" data-i18n-placeholder="tokenInputPlaceholder" placeholder="Cole seu token aqui" autocomplete="off" />
+            <span class="field-hint" data-i18n="tokenInputHint">O token clássico começa com ghp_.</span>
           </div>
           <button class="btn btn-primary" id="btn-connect">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
               <path d="M1 5.25A2.25 2.25 0 0 1 3.25 3h9.5A2.25 2.25 0 0 1 15 5.25v5.5A2.25 2.25 0 0 1 12.75 13h-9.5A2.25 2.25 0 0 1 1 10.75ZM3.25 4.5a.75.75 0 0 0-.75.75v.128l5.5 3.589 5.5-3.59V5.25a.75.75 0 0 0-.75-.75Zm9.25 2.867-4.215 2.748a1.75 1.75 0 0 1-1.87-.001L2.5 7.367v3.383c0 .414.336.75.75.75h9.5a.75.75 0 0 0 .75-.75Z"/>
             </svg>
-            <span data-i18n="btnConnect">Conectar</span>
+            <span data-i18n="btnConnectWithToken">Conectar com token</span>
           </button>
+          <button class="btn btn-ghost manual-login-back" id="btn-manual-login-back" type="button" data-i18n="btnManualLoginBack">Voltar para entrar com GitHub</button>
         </div>
       </details>
       <div id="connect-error" class="error-box hidden" aria-live="polite"></div>

@@ -19,6 +19,7 @@ import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale
 /** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
 
 const { snapshots: SNAP, pending: PEND, cachedLists: CACHED_LISTS_KEY, massActionProgress: MASS_ACTION_KEY, unfollowableLogins: UNFOLLOWABLE_KEY } = STORAGE_KEYS;
+const MANUAL_LOGIN_OPEN_KEY = "manual_login_open_v1";
 
 const tokenInput = $("token-input");
 const btnConnect = $("btn-connect");
@@ -897,7 +898,7 @@ function bindKeyboardShortcuts() {
 function getConnectBtnHtml() {
   return `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
     <path d="M1 5.25A2.25 2.25 0 0 1 3.25 3h9.5A2.25 2.25 0 0 1 15 5.25v5.5A2.25 2.25 0 0 1 12.75 13h-9.5A2.25 2.25 0 0 1 1 10.75ZM3.25 4.5a.75.75 0 0 0-.75.75v.128l5.5 3.589 5.5-3.59V5.25a.75.75 0 0 0-.75-.75Zm9.25 2.867-4.215 2.748a1.75 1.75 0 0 1-1.87-.001L2.5 7.367v3.383c0 .414.336.75.75.75h9.5a.75.75 0 0 0 .75-.75Z"/>
-  </svg> ${t("btnConnect")}`;
+  </svg> ${t("btnConnectWithToken")}`;
 }
 
 async function handleConnect() {
@@ -912,6 +913,7 @@ async function handleConnect() {
     state.token = token;
     const user = await api.fetchUser();
     await setStorage(STORAGE_KEYS.token, token);
+    removeStorage(MANUAL_LOGIN_OPEN_KEY).catch(console.error);
     state.user = user;
     ui.showMain();
     await refreshUserData();
@@ -1111,16 +1113,36 @@ function bindEventListeners() {
   btnConnect.addEventListener("click", handleConnect);
   btnOAuthConnect.addEventListener("click", handleOAuthConnect);
   manualLogin.addEventListener("toggle", () => {
-    if (manualLogin.open) $("connect-error").classList.add("hidden");
+    setStorage(MANUAL_LOGIN_OPEN_KEY, manualLogin.open).catch(console.error);
+    if (manualLogin.open) {
+      $("connect-error").classList.add("hidden");
+      $("manual-token-title").focus();
+    }
+  });
+  $("btn-manual-login-back").addEventListener("click", () => {
+    manualLogin.open = false;
+    btnOAuthConnect.focus();
   });
   tokenInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); handleConnect(); }
   });
-  btnCreateToken.addEventListener("click", () => {
-    window.open(
-      "https://github.com/settings/tokens/new?description=GitHub+Unfollowers&scopes=read:user,user:follow",
-      "_blank",
-    );
+  btnCreateToken.addEventListener("click", async () => {
+    const status = $("token-page-status");
+    status.classList.add("hidden");
+    status.classList.remove("is-error");
+    try {
+      await setStorage(MANUAL_LOGIN_OPEN_KEY, true);
+      await chrome.tabs.create({
+        url: "https://github.com/settings/tokens/new?description=GitHub+Unfollowers&scopes=read:user,user:follow",
+        active: false,
+      });
+      status.textContent = t("tokenPageOpened");
+    } catch (error) {
+      console.error("Could not open the GitHub token page:", error);
+      status.textContent = t("tokenPageOpenError");
+      status.classList.add("is-error");
+    }
+    status.classList.remove("hidden");
   });
 
   btnUnfollowAll.addEventListener("click", handleUnfollowAll);
@@ -1207,6 +1229,7 @@ async function init() {
   chrome.action.setBadgeText({ text: "" });
   currentCustomization = await loadCustomization();
   applyCustomization(currentCustomization);
+  manualLogin.open = (await getStorage(MANUAL_LOGIN_OPEN_KEY)) === true;
   bindEventListeners();
   await api.initCache();
 
