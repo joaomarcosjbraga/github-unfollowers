@@ -8,10 +8,6 @@ import { STORAGE_KEYS, AUTO_REFRESH_MS, IS_DEV_MODE } from "./constants.js";
 import { addEvent, loadHistory, clearHistory, HISTORY_STORAGE_KEY } from "./history.js";
 import { loadWhitelist, addToWhitelist, removeFromWhitelist, WHITELIST_STORAGE_KEY } from "./whitelist.js";
 import {
-  initTheme,
-  toggleTheme,
-  applyTheme,
-  saveTheme,
   loadCustomization,
   saveCustomization,
   applyCustomization,
@@ -46,8 +42,6 @@ const modalText = $("modal-text");
 const modalIcon = document.querySelector(".modal-icon");
 
 state.whitelist = new Set();
-/** @type {"dark"|"light"} */
-let currentTheme = "dark";
 let currentCustomization = { ...DEFAULT_CUSTOMIZATION };
 
 /** @type {number|null} */
@@ -897,11 +891,6 @@ function bindKeyboardShortcuts() {
     else if (e.key === "h" || e.key === "H") $("nav-tab-history")?.click();
     else if (e.key === "w" || e.key === "W") $("nav-tab-whitelist")?.click();
     else if (e.key === "r" || e.key === "R") $("nav-tab-results")?.click();
-    else if (e.key === "t" || e.key === "T") {
-      currentTheme = toggleTheme(currentTheme);
-      applyTheme(currentTheme);
-      saveTheme(currentTheme);
-    }
   });
 }
 
@@ -1145,13 +1134,6 @@ function bindEventListeners() {
   $("btn-menu").addEventListener("click", toggleMenu);
   $("menu-overlay").addEventListener("click", closeMenu);
 
-  $("menu-theme").addEventListener("click", () => {
-    closeMenu();
-    currentTheme = toggleTheme(currentTheme);
-    applyTheme(currentTheme);
-    saveTheme(currentTheme).catch(console.error);
-  });
-
   $("menu-language").addEventListener("click", () => {
     closeMenu();
     openLanguagePicker();
@@ -1223,7 +1205,6 @@ async function init() {
   applyI18nToDOM();
 
   chrome.action.setBadgeText({ text: "" });
-  currentTheme = await initTheme();
   currentCustomization = await loadCustomization();
   applyCustomization(currentCustomization);
   bindEventListeners();

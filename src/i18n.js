@@ -99,7 +99,7 @@ const TRANSLATIONS = {
     modalConfirmImport: "Sim, importar",
 
     // -- Menu --
-    menuTheme: "Alternar tema",
+    menuOptions: "Opções",
     customizePanel: "Personalizar painel",
     menuRefresh: "Recarregar dados",
     menuExport: "Exportar dados",
@@ -298,7 +298,7 @@ const TRANSLATIONS = {
     modalConfirmFollow: "Yes, follow",
     modalConfirmImport: "Yes, import",
 
-    menuTheme: "Toggle theme",
+    menuOptions: "Options",
     customizePanel: "Customize panel",
     menuRefresh: "Refresh data",
     menuExport: "Export data",
