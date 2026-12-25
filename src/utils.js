@@ -1,5 +1,6 @@
 import { t, tHtml } from "./i18n.js";
 
+/** @param {unknown} list @returns {Set<string>} */
 function createLoginSet(list) {
   if (!Array.isArray(list) || list.length === 0) return new Set();
   return typeof list[0] === "string"
@@ -8,7 +9,7 @@ function createLoginSet(list) {
 }
 
 /**
- * @param {{ followers: GHUser[], following: GHUser[] }}
+ * @param {{followers: GHUser[], following: GHUser[]}} data
  * @returns {{ unfollowers: GHUser[], notFollowingBack: GHUser[], mutuals: GHUser[] }}
  */
 export function computeRelationshipLists({ followers, following }) {
@@ -51,6 +52,7 @@ const GITHUB_STATUS_URL = "https://www.githubstatus.com";
 export function httpFriendlyMessage(status) {
   const statusLink = `<a href="${GITHUB_STATUS_URL}" target="_blank" rel="noopener" class="error-link">${escHtml(t("httpStatusLink"))}</a>`;
 
+  /** @type {Record<number, {html:string,isServer:boolean}>} */
   const messages = {
     400: { html: t("http400"), isServer: false },
     401: { html: t("http401"), isServer: false },

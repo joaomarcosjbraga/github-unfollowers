@@ -22,6 +22,9 @@ interface AppElement extends HTMLElement {
   disabled: boolean;
   checked: boolean;
   dataset: DOMStringMap;
+  alt: string;
+  name: string;
+  open: boolean;
 }
 
 declare const chrome: any;

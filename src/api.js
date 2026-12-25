@@ -6,6 +6,8 @@ import { httpFriendlyMessage, sleep } from "./utils.js";
 import { mockFetch } from "./dev.js";
 import { t } from "./i18n.js";
 
+/** @typedef {Error & {httpStatus?: number, isServerError?: boolean, isAuthError?: boolean}} ApiError */
+
 // Re-exporta helpers de cache
 export { loadFromStorage as initCache, saveToStorage as persistCache, clear as clearCache } from "./cache.js";
 
@@ -18,6 +20,7 @@ const rateLimit = {
   reset: /** @type {number|null} */ (null),
 };
 
+/** @param {Headers} headers */
 function updateRateLimit(headers) {
   const rem = headers.get("X-RateLimit-Remaining");
   const reset = headers.get("X-RateLimit-Reset");
@@ -46,20 +49,20 @@ export function getRateLimitDelay() {
 /**
  * Constrói um Error com mensagem amigável a partir de uma Response de erro.
  * @param {Response} res
- * @returns {Promise<Error>}
+ * @returns {Promise<ApiError>}
  */
 async function buildApiError(res) {
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("text/html")) {
     const friendly = httpFriendlyMessage(res.status);
-    const err = new Error(friendly.html);
+    const err = /** @type {ApiError} */ (new Error(friendly.html));
     err.httpStatus = res.status;
     err.isServerError = friendly.isServer;
     return err;
   }
   const friendly = httpFriendlyMessage(res.status);
   const errData = await res.json().catch(() => ({}));
-  const err = new Error(friendly.html || errData.message);
+  const err = /** @type {ApiError} */ (new Error(friendly.html || errData.message));
   err.httpStatus = res.status;
   err.isServerError = friendly.isServer;
   return err;
@@ -69,10 +72,11 @@ async function buildApiError(res) {
  * Fetch com retry automático, rate limit e tratamento de erros.
  * Retorna a Response quando ok ou 304; lança erro nos demais casos.
  * @param {string} url
- * @param {{ headers?: Record<string,string> }} [opts]
+ * @param {{ headers?: Record<string,string>, method?: string }} [options]
  * @returns {Promise<Response>}
  */
-async function fetchWithRetry(url, { headers, method = "GET" } = {}) {
+async function fetchWithRetry(url, options = {}) {
+  const { headers, method = "GET" } = options;
   let attempt = 0;
   while (true) {
     let res;
@@ -137,6 +141,9 @@ export async function ghFetch(path, method = "GET") {
 
 /**
  * Busca uma página específica com suporte a ETag (304 Not Modified).
+ * @param {string} path
+ * @param {number} page
+ * @returns {Promise<GHUser[]>}
  */
 async function fetchPage(path, page) {
   const cached = cache.get(path, page);
@@ -145,18 +152,18 @@ async function fetchPage(path, page) {
 
   const mockRes = await mockFetch(path);
   if (mockRes) {
-    if (mockRes.status === 304 && cached) return cached.data;
+    if (mockRes.status === 304 && cached) return /** @type {GHUser[]} */ (cached.data);
     if (mockRes.status === 401) throw authError(t("connectErrorSession"));
     if (!mockRes.ok) throw await buildApiError(mockRes);
-    const data = await mockRes.json();
+    const data = /** @type {GHUser[]} */ (await mockRes.json());
     const etag = mockRes.headers.get("ETag");
     if (etag) cache.set(path, page, data, etag);
     return data;
   }
 
   const res = await fetchWithRetry(`${GITHUB_API}${path}?per_page=${PAGE_SIZE}&page=${page}`, { headers });
-  if (res.status === 304 && cached) return cached.data;
-  const data = await res.json();
+  if (res.status === 304 && cached) return /** @type {GHUser[]} */ (cached.data);
+  const data = /** @type {GHUser[]} */ (await res.json());
   const etag = res.headers.get("ETag");
   if (etag) cache.set(path, page, data, etag);
   return data;
@@ -165,8 +172,10 @@ async function fetchPage(path, page) {
 /**
  * Itera todas as páginas de um endpoint paginado do GitHub.
  * @param {string} path
+ * @returns {Promise<GHUser[]>}
  */
 async function fetchAllPages(path) {
+  /** @type {GHUser[]} */
   const results = [];
   let page = 1;
   while (true) {
@@ -184,16 +193,22 @@ async function fetchAllPages(path) {
 // ---------------------------------------------------------------------------
 
 /** @returns {Promise<GHUser>} */
-export function fetchUser() {
-  return ghFetch("/user");
+export async function fetchUser() {
+  return /** @type {GHUser} */ (await ghFetch("/user"));
 }
 
-/** @returns {Promise<GHUser[]>} */
+/**
+ * @param {string} login
+ * @returns {Promise<GHUser[]>}
+ */
 export function fetchFollowing(login) {
   return fetchAllPages(`/users/${login}/following`);
 }
 
-/** @returns {Promise<GHUser[]>} */
+/**
+ * @param {string} login
+ * @returns {Promise<GHUser[]>}
+ */
 export function fetchFollowers(login) {
   return fetchAllPages(`/users/${login}/followers`);
 }
@@ -202,6 +217,7 @@ export function fetchFollowers(login) {
 // Helpers internos
 // ---------------------------------------------------------------------------
 
+/** @returns {Record<string, string>} */
 function buildHeaders() {
   return {
     Authorization: `Bearer ${state.token}`,
@@ -210,18 +226,20 @@ function buildHeaders() {
   };
 }
 
+/** @param {string} message @returns {ApiError} */
 function authError(message) {
-  const err = new Error(message);
+  const err = /** @type {ApiError} */ (new Error(message));
   err.isAuthError = true;
   return err;
 }
 
+/** @param {unknown} e @returns {Error} */
 function wrapNetworkError(e) {
-  if (e.name === "AbortError" || e.name === "TimeoutError") {
+  if (e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError")) {
     return new Error(t("apiTimeout"));
   }
   if (e instanceof TypeError) {
     return new Error(t("apiNetworkError"));
   }
-  return e;
+  return e instanceof Error ? e : new Error(String(e));
 }

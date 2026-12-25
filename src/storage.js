@@ -11,13 +11,13 @@
  * @returns {Promise<T | null>}
  */
 export function getStorage(key) {
-  return new Promise((resolve, reject) =>
-    chrome.storage.local.get([key], (res) => {
+  return /** @type {Promise<T|null>} */ (new Promise((resolve, reject) =>
+    chrome.storage.local.get([key], (/** @type {Record<string, unknown>} */ res) => {
       if (chrome.runtime.lastError) return reject(chrome.runtime.lastError);
       const val = res?.[key];
-      resolve(val !== undefined ? val : null);
+      resolve(/** @type {T|null} */ (val !== undefined ? val : null));
     }),
-  );
+  ));
 }
 
 /**

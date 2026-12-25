@@ -5,8 +5,11 @@ const BACKEND_WAKE_TIMEOUT_MS = 90_000;
 const BACKEND_HEALTH_TIMEOUT_MS = 12_000;
 const BACKEND_HEALTH_RETRY_MS = 3_000;
 
+/** @typedef {Error & {oauthStage?: string, httpStatus?: number, oauthDetail?: string}} OAuthError */
+
+/** @param {string} stage @param {number} [httpStatus] @param {string} [detail] @returns {OAuthError} */
 function oauthError(stage, httpStatus, detail) {
-  const error = new Error(t("oauthConnectError"));
+  const error = /** @type {OAuthError} */ (new Error(t("oauthConnectError")));
   error.oauthStage = stage;
   if (Number.isInteger(httpStatus)) error.httpStatus = httpStatus;
   if (detail) error.oauthDetail = detail;
@@ -46,6 +49,7 @@ async function waitForBackend() {
   throw oauthError("backend_wake");
 }
 
+/** @param {number} byteLength @returns {string} */
 function randomBase64Url(byteLength) {
   const bytes = crypto.getRandomValues(new Uint8Array(byteLength));
   let binary = "";
@@ -53,6 +57,7 @@ function randomBase64Url(byteLength) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** @param {string} verifier @returns {Promise<string>} */
 async function createCodeChallenge(verifier) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   let binary = "";
@@ -60,9 +65,10 @@ async function createCodeChallenge(verifier) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** @param {string} url @returns {Promise<string>} */
 function launchAuthFlow(url) {
   const launch = () => new Promise((resolve, reject) => {
-    chrome.identity.launchWebAuthFlow({ url, interactive: true }, (redirectUrl) => {
+    chrome.identity.launchWebAuthFlow({ url, interactive: true }, (/** @type {string|undefined} */ redirectUrl) => {
       if (chrome.runtime.lastError || !redirectUrl) {
         const detail = chrome.runtime.lastError?.message || "No redirect URL.";
         console.error("OAuth launchWebAuthFlow failed:", detail);
@@ -74,7 +80,8 @@ function launchAuthFlow(url) {
   });
 
   return launch().catch(async (error) => {
-    const detail = String(error.oauthDetail || "").toLowerCase();
+    const oauthErrorValue = /** @type {OAuthError} */ (error);
+    const detail = String(oauthErrorValue.oauthDetail || "").toLowerCase();
     const retryable = detail === "no redirect url."
       || detail.includes("could not be loaded")
       || detail.includes("network")

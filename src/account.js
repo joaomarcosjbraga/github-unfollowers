@@ -39,6 +39,7 @@ async function request(path, method = "GET", body, token = state.token) {
     const url = path ? new URL(`${ACCOUNT_URL.href}/${path}`) : ACCOUNT_URL;
     response = await fetch(url, options);
   } catch (cause) {
+    console.error("Could not reach the account API:", { method, path, cause });
     const error = new Error(t("accountSyncError"), { cause });
     throw error;
   }
@@ -50,13 +51,29 @@ async function request(path, method = "GET", body, token = state.token) {
     throw error;
   }
   if (!response.ok) {
-    const error = /** @type {AccountApiError} */ (new Error(t("accountSyncError")));
+    const body = await response.clone().json().catch(() => null);
+    const responseError = typeof body?.error === "string" && /^[a-z0-9_]+$/.test(body.error)
+      ? body.error
+      : "unknown";
+    console.error("Account API returned an error:", {
+      method,
+      path,
+      status: response.status,
+      error: responseError,
+      extensionId: chrome.runtime.id,
+    });
+    const error = /** @type {AccountApiError} */ (
+      new Error(t("accountSyncHttpError", { status: response.status }))
+    );
     error.httpStatus = response.status;
     throw error;
   }
 
   const data = await response.json().catch(() => null);
-  if (!data || typeof data !== "object") throw new Error(t("accountSyncError"));
+  if (!data || typeof data !== "object") {
+    console.error("Account API returned an invalid response:", { method, path });
+    throw new Error(t("accountSyncError"));
+  }
   return data;
 }
 

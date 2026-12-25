@@ -9,6 +9,12 @@ import { addEvent } from "./history.js";
 import { connectWithGitHub } from "./oauth.js";
 import { addAccountUnfollowable, removeAccountUnfollowable } from "./account.js";
 
+/** @typedef {Error & {httpStatus?:number,isServerError?:boolean,oauthStage?:string,oauthDetail?:string}} BackgroundError */
+/** @typedef {{login:string,httpStatus?:number,message?:string}} MassActionFailure */
+/** @typedef {{actionType:"follow"|"unfollow",accountId:string|null,totalCount:number,pendingLogins:string[],processedCount:number,succeededLogins:string[],attemptedLogins:string[],unfollowableLogins:string[],failedLogins:string[],failures:MassActionFailure[],cancelRequested:boolean,currentLogin:string|null,nextAttemptAt:number|null,status:"running"|"completed"|"cancelled"|"failed",updatedAt:number,failureReason?:string}} MassActionJob */
+/** @typedef {{succeeded:boolean,unfollowable:boolean,fatal?:boolean,httpStatus?:number,message?:string}} MassActionResult */
+/** @typedef {{type:string,actionType?:string,pendingLogins?:unknown[]}} ExtensionMessage */
+
 const { snapshots: SNAP, pending: PEND, cachedLists, token: TOKEN_KEY } = STORAGE_KEYS;
 const MASS_ACTION_KEY = STORAGE_KEYS.massActionProgress;
 const MASS_ACTION_ALARM = "mass_action_resume";
@@ -21,12 +27,15 @@ initI18n();
 
 chrome.runtime.onInstalled.addListener(setupAlarm);
 chrome.runtime.onStartup.addListener(setupAlarm);
-chrome.alarms.onAlarm.addListener((alarm) => {
+chrome.alarms.onAlarm.addListener((/** @type {{name:string}} */ alarm) => {
   if (alarm.name === "bg_check") checkForChanges().catch(console.error);
   if (alarm.name === MASS_ACTION_ALARM) runPersistedMassAction().catch(console.error);
 });
 chrome.runtime.onMessage.addListener(handleExtensionMessage);
-chrome.storage.onChanged.addListener((changes, areaName) => {
+chrome.storage.onChanged.addListener((
+  /** @type {Record<string,{newValue?:unknown}>} */ changes,
+  /** @type {string} */ areaName
+) => {
   if (areaName !== "local" || !changes[TOKEN_KEY] || changes[TOKEN_KEY].newValue !== undefined) return;
   cancelMassAction().catch(console.error);
 });
@@ -135,6 +144,7 @@ async function checkForChanges() {
   }
 }
 
+/** @param {GHUser} user @param {GHUser[]} followers @param {string} token */
 async function removeStaleUnfollowable(user, followers, token) {
   const accountId = await getStorage(STORAGE_KEYS.accountId);
   if (accountId === null || String(accountId) !== String(user.id)) return;
@@ -144,7 +154,7 @@ async function removeStaleUnfollowable(user, followers, token) {
     ? [...new Set(raw.filter((login) => typeof login === "string" && login.trim())
       .map((login) => login.trim().toLowerCase()))]
     : [];
-  const currentFollowers = new Set(followers.map((follower) => follower.login.toLowerCase()));
+  const currentFollowers = new Set(followers.map((/** @type {GHUser} */ follower) => follower.login.toLowerCase()));
   const stale = inaccessible.filter((login) => !currentFollowers.has(login));
   if (!stale.length) return;
 
@@ -160,6 +170,7 @@ async function removeStaleUnfollowable(user, followers, token) {
   }
 }
 
+/** @param {string} path @param {string} token @returns {Promise<GHUser|null>} */
 async function bgFetch(path, token) {
   let res;
   try {
@@ -169,23 +180,25 @@ async function bgFetch(path, token) {
       signal: AbortSignal.timeout(20_000),
     });
   } catch (e) {
-    const err = new Error(e.message || t("bgNetworkError"));
+    const err = /** @type {BackgroundError} */ (new Error(e instanceof Error ? e.message : t("bgNetworkError")));
     err.isServerError = false;
     throw err;
   }
   if (res.status === 401) return null;
   if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`);
+    const err = /** @type {BackgroundError} */ (new Error(`HTTP ${res.status}`));
     err.httpStatus = res.status;
     err.isServerError = res.status >= 500;
     throw err;
   }
-  return res.json();
+  return /** @type {Promise<GHUser|null>} */ (res.json());
 }
 
 const MAX_BG_RETRIES = 3;
 
+/** @param {string} path @param {string} token @returns {Promise<GHUser[]|null>} */
 async function fetchAllPages(path, token) {
+  /** @type {GHUser[]} */
   const results = [];
   let page = 1;
   let retries = 0;
@@ -198,7 +211,7 @@ async function fetchAllPages(path, token) {
         signal: AbortSignal.timeout(20_000),
       });
     } catch (e) {
-      const err = new Error(e.message || t("bgNetworkError"));
+      const err = /** @type {BackgroundError} */ (new Error(e instanceof Error ? e.message : t("bgNetworkError")));
       err.isServerError = false;
       throw err;
     }
@@ -213,7 +226,7 @@ async function fetchAllPages(path, token) {
       continue;
     }
     if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}`);
+      const err = /** @type {BackgroundError} */ (new Error(`HTTP ${res.status}`));
       err.httpStatus = res.status;
       err.isServerError = res.status >= 500;
       throw err;
@@ -229,6 +242,7 @@ async function fetchAllPages(path, token) {
   return results;
 }
 
+/** @param {string} token @returns {Record<string,string>} */
 function buildHeaders(token) {
   return {
     Authorization: `Bearer ${token}`,
@@ -237,18 +251,26 @@ function buildHeaders(token) {
   };
 }
 
+/**
+ * @param {ExtensionMessage} message
+ * @param {{id:string}} sender
+ * @param {(response:unknown)=>void} sendResponse
+ * @returns {boolean}
+ */
 function handleExtensionMessage(message, sender, sendResponse) {
   if (sender.id !== chrome.runtime.id || typeof message?.type !== "string") return false;
 
+  /** @param {Promise<unknown>} promise */
   const respond = (promise) => {
-    promise.then(sendResponse).catch((error) => {
+    promise.then(sendResponse).catch((/** @type {unknown} */ error) => {
       console.error("Extension request failed:", error);
+      const responseError = /** @type {BackgroundError} */ (error instanceof Error ? error : new Error(String(error)));
       sendResponse({
         ok: false,
-        error: error.message || "Extension request failed.",
-        oauthStage: error.oauthStage,
-        httpStatus: error.httpStatus,
-        oauthDetail: error.oauthDetail,
+        error: responseError.message || "Extension request failed.",
+        oauthStage: responseError.oauthStage,
+        httpStatus: responseError.httpStatus,
+        oauthDetail: responseError.oauthDetail,
       });
     });
     return true;
@@ -279,16 +301,18 @@ async function startOAuthLogin() {
     try {
       user = await ghFetch("/user");
     } catch (error) {
-      error.oauthStage = "github_user";
-      throw error;
+      const userError = /** @type {BackgroundError} */ (error instanceof Error ? error : new Error(String(error)));
+      userError.oauthStage = "github_user";
+      throw userError;
     }
-    if (!user || typeof user.login !== "string") {
-      const error = new Error(t("oauthConnectError"));
+    const oauthUser = /** @type {GHUser|null} */ (user);
+    if (!oauthUser || typeof oauthUser.login !== "string") {
+      const error = /** @type {BackgroundError} */ (new Error(t("oauthConnectError")));
       error.oauthStage = "github_user";
       throw error;
     }
     await setStorage(TOKEN_KEY, token);
-    return { ok: true, user };
+    return { ok: true, user: oauthUser };
   } catch (error) {
     state.token = null;
     throw error;
@@ -297,6 +321,7 @@ async function startOAuthLogin() {
   }
 }
 
+/** @param {unknown} actionType @param {unknown} pendingLogins */
 async function startMassAction(actionType, pendingLogins) {
   if (actionType !== "follow" && actionType !== "unfollow") {
     return { ok: false, error: "Invalid mass action." };
@@ -492,7 +517,7 @@ async function runPersistedMassAction() {
           : latest.failedLogins || [],
         failures: !result.succeeded && !result.unfollowable
           ? [
-            ...(latest.failures || []).filter((failure) => failure.login !== login),
+            ...(latest.failures || []).filter((/** @type {MassActionFailure} */ failure) => failure.login !== login),
             { login, httpStatus: result.httpStatus || 0, message: result.message || "" },
           ]
           : latest.failures || [],
@@ -522,6 +547,11 @@ async function runPersistedMassAction() {
   }
 }
 
+/**
+ * @param {"follow"|"unfollow"} actionType
+ * @param {string} login
+ * @returns {Promise<MassActionResult>}
+ */
 async function performMassAction(actionType, login) {
   const path = `/user/following/${encodeURIComponent(login)}`;
 
@@ -530,23 +560,25 @@ async function performMassAction(actionType, login) {
       await ghFetch(path, "DELETE");
       return { succeeded: true, unfollowable: false };
     } catch (error) {
-      if (error.httpStatus === 401) {
+      const actionError = /** @type {BackgroundError} */ (error instanceof Error ? error : new Error(String(error)));
+      if (actionError.httpStatus === 401) {
         return { succeeded: false, unfollowable: false, fatal: true };
       }
-      if (error.httpStatus === 404) return { succeeded: true, unfollowable: false };
-      return { succeeded: false, unfollowable: false, httpStatus: error.httpStatus, message: error.message };
+      if (actionError.httpStatus === 404) return { succeeded: true, unfollowable: false };
+      return { succeeded: false, unfollowable: false, httpStatus: actionError.httpStatus, message: actionError.message };
     }
   }
 
   try {
     await ghFetch(path, "PUT");
   } catch (error) {
-    if (error.httpStatus === 401) return { succeeded: false, unfollowable: false, fatal: true };
+    const actionError = /** @type {BackgroundError} */ (error instanceof Error ? error : new Error(String(error)));
+    if (actionError.httpStatus === 401) return { succeeded: false, unfollowable: false, fatal: true };
     return {
       succeeded: false,
-      unfollowable: [403, 404, 422].includes(error.httpStatus),
-      httpStatus: error.httpStatus,
-      message: error.message,
+      unfollowable: [403, 404, 422].includes(actionError.httpStatus ?? 0),
+      httpStatus: actionError.httpStatus,
+      message: actionError.message,
     };
   }
 
@@ -556,9 +588,10 @@ async function performMassAction(actionType, login) {
       await ghFetch(path);
       break;
     } catch (error) {
-      if (error.httpStatus === 401) return { succeeded: false, unfollowable: false, fatal: true };
-      if (error.httpStatus === 404 && attempt === 0) continue;
-      if (error.httpStatus === 404) return { succeeded: false, unfollowable: true };
+      const actionError = /** @type {BackgroundError} */ (error instanceof Error ? error : new Error(String(error)));
+      if (actionError.httpStatus === 401) return { succeeded: false, unfollowable: false, fatal: true };
+      if (actionError.httpStatus === 404 && attempt === 0) continue;
+      if (actionError.httpStatus === 404) return { succeeded: false, unfollowable: true };
       break;
     }
   }
@@ -566,8 +599,10 @@ async function performMassAction(actionType, login) {
   return { succeeded: true, unfollowable: false };
 }
 
+/** @param {"follow"|"unfollow"} actionType @param {string} login @param {MassActionResult} result */
 async function persistMassActionOutcome(actionType, login, result) {
-  const cached = await getStorage(cachedLists);
+  const cached = /** @type {{following?:GHUser[],followers?:GHUser[],unfollowers?:GHUser[],notFollowingBack?:GHUser[],mutuals?:GHUser[]}|null} */ (await getStorage(cachedLists));
+  /** @type {{following:GHUser[],followers:GHUser[],unfollowers:GHUser[],notFollowingBack:GHUser[],mutuals:GHUser[]}} */
   const lists = {
     following: Array.isArray(cached?.following) ? cached.following : [],
     followers: Array.isArray(cached?.followers) ? cached.followers : [],
@@ -577,20 +612,21 @@ async function persistMassActionOutcome(actionType, login, result) {
   };
   const user = (
     actionType === "follow"
-      ? lists.notFollowingBack.find((item) => item.login === login)
-      : lists.following.find((item) => item.login === login)
-  ) || lists.unfollowers.find((item) => item.login === login) || { login, avatar_url: "" };
+      ? lists.notFollowingBack.find((/** @type {GHUser} */ item) => item.login === login)
+      : lists.following.find((/** @type {GHUser} */ item) => item.login === login)
+  ) || lists.unfollowers.find((/** @type {GHUser} */ item) => item.login === login)
+    || /** @type {GHUser} */ ({ id: 0, login, avatar_url: "" });
 
   if (result.succeeded && actionType === "follow") {
     lists.following = addUniqueUser(lists.following, user);
     lists.mutuals = addUniqueUser(lists.mutuals, user);
-    lists.notFollowingBack = lists.notFollowingBack.filter((item) => item.login !== login);
+    lists.notFollowingBack = lists.notFollowingBack.filter((/** @type {GHUser} */ item) => item.login !== login);
     await addEvent({ type: "followed", login, avatar_url: user.avatar_url || "" });
   } else if (result.succeeded) {
-    const follower = lists.followers.find((item) => item.login === login);
-    lists.following = lists.following.filter((item) => item.login !== login);
-    lists.unfollowers = lists.unfollowers.filter((item) => item.login !== login);
-    lists.mutuals = lists.mutuals.filter((item) => item.login !== login);
+    const follower = lists.followers.find((/** @type {GHUser} */ item) => item.login === login);
+    lists.following = lists.following.filter((/** @type {GHUser} */ item) => item.login !== login);
+    lists.unfollowers = lists.unfollowers.filter((/** @type {GHUser} */ item) => item.login !== login);
+    lists.mutuals = lists.mutuals.filter((/** @type {GHUser} */ item) => item.login !== login);
     if (follower) lists.notFollowingBack = addUniqueUser(lists.notFollowingBack, follower);
     await addEvent({ type: "unfollowed", login, avatar_url: user.avatar_url || "" });
   } else if (result.unfollowable) {
@@ -613,6 +649,7 @@ async function persistMassActionOutcome(actionType, login, result) {
   }
 }
 
+/** @param {GHUser[]} users @param {GHUser} user @returns {GHUser[]} */
 function addUniqueUser(users, user) {
-  return users.some((item) => item.login === user.login) ? users : [...users, user];
+  return users.some((/** @type {GHUser} */ item) => item.login === user.login) ? users : [...users, user];
 }

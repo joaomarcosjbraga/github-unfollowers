@@ -3,6 +3,7 @@ import { getStorage, setStorage } from "./storage.js";
 export const LOCALE_STORAGE_KEY = "locale_v1";
 export const SUPPORTED_LOCALES = ["pt", "en"];
 const DEFAULT = "pt";
+/** @type {Record<string, string>} */
 const LOCALE_MAP = {
   pt: "pt-BR",
   en: "en",
@@ -162,6 +163,8 @@ const TRANSLATIONS = {
       "Sua sessão do GitHub expirou. Entre novamente para sincronizar os dados da conta.",
     accountSyncError:
       "Não foi possível sincronizar os dados da conta. Verifique sua conexão e tente novamente.",
+    accountSyncHttpError:
+      "O backend recusou a sincronização dos dados da conta (HTTP {status}).",
 
     // -- Generic error --
     errorTitle: "Algo deu errado",
@@ -342,6 +345,8 @@ const TRANSLATIONS = {
       "Your GitHub session expired. Sign in again to sync account data.",
     accountSyncError:
       "Could not sync account data. Check your connection and try again.",
+    accountSyncHttpError:
+      "The backend rejected account synchronization (HTTP {status}).",
 
     errorTitle: "Something went wrong",
     errorRetry: "Try again",
@@ -501,12 +506,12 @@ export function applyI18nToDOM() {
 
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
     const key = el.getAttribute("data-i18n-placeholder");
-    if (key) el.placeholder = t(key);
+    if (key) /** @type {HTMLInputElement} */ (el).placeholder = t(key);
   });
 
   document.querySelectorAll("[data-i18n-title]").forEach((el) => {
     const key = el.getAttribute("data-i18n-title");
-    if (key) el.title = t(key);
+    if (key) el.setAttribute("title", t(key));
   });
 
   document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
@@ -516,6 +521,6 @@ export function applyI18nToDOM() {
 
   document.querySelectorAll("[data-i18n-value]").forEach((el) => {
     const key = el.getAttribute("data-i18n-value");
-    if (key) el.value = t(key);
+    if (key) /** @type {HTMLInputElement} */ (el).value = t(key);
   });
 }

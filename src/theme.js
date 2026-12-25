@@ -16,6 +16,8 @@ export const DEFAULT_CUSTOMIZATION = {
   scene: "cable",
 };
 
+/** @typedef {{scene?: string}} Customization */
+
 export async function loadCustomization() {
   const saved = await getStorage(CUSTOMIZATION_STORAGE_KEY);
   if (!saved || typeof saved !== "object") return { ...DEFAULT_CUSTOMIZATION };
@@ -24,6 +26,7 @@ export async function loadCustomization() {
   };
 }
 
+/** @param {Customization} customization */
 export function applyCustomization(customization) {
   document.documentElement.setAttribute("data-scene", customization.scene || DEFAULT_CUSTOMIZATION.scene);
 }

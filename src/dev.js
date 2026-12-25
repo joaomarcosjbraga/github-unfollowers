@@ -14,6 +14,9 @@ import { getStorage, setStorage } from "./storage.js";
 // Mock data
 // ---------------------------------------------------------------------------
 
+/** @typedef {{data: unknown, ok: boolean, status?: number, isHtml?: boolean, isTimeout?: boolean, isNetwork?: boolean}} MockResponse */
+/** @typedef {{name: string, description: string, status: number, getResponse: (path: string) => MockResponse}} DevScenario */
+
 const MOCK_USER = {
   login: "dev-user",
   name: "Dev User",
@@ -26,6 +29,7 @@ const MOCK_USER = {
   public_repos: 5,
 };
 
+/** @param {string} prefix @param {number} count @returns {Array<{login:string,name:string,avatar_url:string,followers:number}>} */
 function mockList(prefix, count) {
   return Array.from({ length: count }, (_, i) => ({
     login: `${prefix}-${i + 1}`,
@@ -39,6 +43,7 @@ function mockList(prefix, count) {
 // Scenarios
 // ---------------------------------------------------------------------------
 
+/** @type {Record<string, DevScenario>} */
 const SCENARIOS = {
   success: {
     name: "Sucesso (200)",
@@ -116,7 +121,7 @@ const SCENARIOS = {
 // Config
 // ---------------------------------------------------------------------------
 
-/** @type {{ enabled: boolean, scenario: string, latency: number } | null} */
+/** @type {{ enabled: boolean, scenario: string|null, latency: number } | null} */
 let config = null;
 let loaded = false;
 
@@ -131,6 +136,7 @@ export async function getConfig() {
   return config || { enabled: false, scenario: null, latency: 0 };
 }
 
+/** @param {{enabled:boolean,scenario:string|null,latency:number}} next */
 export async function setConfig(next) {
   config = next;
   loaded = true;
@@ -150,6 +156,7 @@ export function getScenarios() {
 // Mock response builder
 // ---------------------------------------------------------------------------
 
+/** @param {string} scenario @param {string} path @returns {MockResponse|null} */
 function buildResponse(scenario, path) {
   const s = SCENARIOS[scenario];
   if (!s) return null;
@@ -196,7 +203,7 @@ export async function mockFetch(path, method = "GET") {
 
   // Falha de rede ou timeout: lança exceção (não retorna Response)
   if (mock.isNetwork) {
-    const err = new TypeError("Failed to fetch");
+    const err = /** @type {TypeError & {isNetworkError?: boolean}} */ (new TypeError("Failed to fetch"));
     err.isNetworkError = true;
     throw err;
   }
@@ -208,7 +215,7 @@ export async function mockFetch(path, method = "GET") {
 
   // Resposta HTML no lugar de JSON (reproduz o incidente real)
   if (mock.isHtml) {
-    return new Response(mock.data, {
+    return new Response(typeof mock.data === "string" ? mock.data : String(mock.data), {
       status: mock.status,
       headers: fakeHeaders({ "Content-Type": "text/html; charset=utf-8" }),
     });

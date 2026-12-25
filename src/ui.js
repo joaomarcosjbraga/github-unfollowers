@@ -3,15 +3,28 @@ import { escHtml } from "./utils.js";
 import { VIRTUAL_SCROLL_THRESHOLD, ITEM_HEIGHT_PX, OVERSCAN_ITEMS, VIRTUAL_SCROLL_MAX_POOL } from "./constants.js";
 import { t, tHtml, getIntlLocale } from "./i18n.js";
 
+/** @typedef {{followUser?: (login:string)=>void, unfollowUser?: (login:string)=>void, onWhitelistToggle?: (login:string)=>void, isMutual?: boolean, isNotFollowingBack?: boolean, whitelist?: Set<string>, unfollowableSet?: Set<string>|null}} ListActions */
+/** @typedef {{activeTab:"all"|"mutual"|"not-following-back", query:string, sortBy:string, unfollowers:GHUser[], mutuals:GHUser[], notFollowingBack:GHUser[], newUnfollowers:GHUser[], newMutuals:GHUser[], newNotFollowingBack:GHUser[], whitelist:Set<string>, unfollowable:Set<string>, showUnfollowable:boolean}} UIState */
+/** @typedef {{type:string, login:string, avatar_url:string, ts:number}} HistoryEvent */
+
+/** @type {VirtualScroll|null} */
 let currentVirtual = null;
 
 class VirtualScroll {
+  /**
+   * @param {HTMLElement} container
+   * @param {GHUser[]} list
+   * @param {ListActions} actions
+   * @param {Set<string>} newSet
+   */
   constructor(container, list, actions, newSet) {
     this.container = container;
     this.list = list;
     this.actions = actions;
     this.newSet = newSet;
+    /** @type {HTMLElement[]} */
     this.pool = [];
+    /** @type {Map<number, HTMLElement>} */
     this.nodes = new Map();
     this.lastStart = -1;
     this.lastEnd = -1;
@@ -28,6 +41,7 @@ class VirtualScroll {
     this.render();
   }
 
+  /** @param {GHUser[]} list @param {ListActions} actions @param {Set<string>} newSet */
   update(list, actions, newSet) {
     this.list = list;
     this.actions = actions;
@@ -72,6 +86,7 @@ class VirtualScroll {
     return this.pool.pop() || document.createElement("div");
   }
 
+  /** @param {HTMLElement} node */
   releaseNode(node) {
     node.innerHTML = "";
     node.className = "";
@@ -89,6 +104,7 @@ class VirtualScroll {
     this.nodes.clear();
   }
 
+  /** @param {HTMLElement} node @param {GHUser} user */
   populate(node, user) {
     const { isMutual, isNotFollowingBack, followUser, unfollowUser, onWhitelistToggle, whitelist, unfollowableSet } = this.actions;
     const isNew = this.newSet.has(user.login);
@@ -113,16 +129,21 @@ class VirtualScroll {
   }
 }
 
+/** @param {string} url @returns {string} */
 function avatarSrc(url) {
   const sep = url.includes("?") ? "&" : "?";
   return `${escHtml(url)}${sep}s=64`;
 }
 
-/** @param {Set<string>|undefined} logins @param {string} login */
+/** @param {Set<string>|null|undefined} logins @param {string} login */
 function containsLogin(logins, login) {
   return logins?.has(login.toLowerCase()) || false;
 }
 
+/**
+ * @param {GHUser} user
+ * @param {{isMutual?:boolean,isNotFollowingBack?:boolean,isNew:boolean,isWhitelisted:boolean,isUnfollowable:boolean}} options
+ */
 function buildUserItemHtml(user, { isMutual, isNotFollowingBack, isNew, isWhitelisted, isUnfollowable }) {
   const viewProfileLabel = t("actionViewProfile");
   const actionHtml = isUnfollowable
@@ -164,13 +185,19 @@ function buildUserItemHtml(user, { isMutual, isNotFollowingBack, isNew, isWhitel
   `;
 }
 
+/**
+ * @param {HTMLElement} node
+ * @param {GHUser} user
+ * @param {ListActions} actions
+ */
 function bindUserItemEvents(node, user, { followUser, unfollowUser, onWhitelistToggle }) {
   const actionBtn = node.querySelector("[data-action]");
   if (actionBtn) {
-    actionBtn.addEventListener("click", (e) => {
+    const actionElement = /** @type {HTMLElement & {dataset: DOMStringMap}} */ (actionBtn);
+    actionElement.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (actionBtn.dataset.action === "follow") followUser?.(user.login);
-      else if (actionBtn.dataset.action === "unfollow") unfollowUser?.(user.login);
+      if (actionElement.dataset.action === "follow") followUser?.(user.login);
+      else if (actionElement.dataset.action === "unfollow") unfollowUser?.(user.login);
     });
   }
 
@@ -183,6 +210,7 @@ function bindUserItemEvents(node, user, { followUser, unfollowUser, onWhitelistT
   }
 }
 
+/** @param {HTMLElement} userList @param {GHUser[]} list @param {ListActions} actions @param {Set<string>} newSet */
 function renderFullList(userList, list, actions, newSet) {
   const { isMutual, isNotFollowingBack } = actions;
   userList.innerHTML = "";
@@ -204,6 +232,7 @@ function renderFullList(userList, list, actions, newSet) {
   userList.appendChild(fragment);
 }
 
+/** @param {HistoryEvent[]|null} events */
 export function renderHistory(events) {
   const container = $("history-list");
   const locale = getIntlLocale();
@@ -217,6 +246,7 @@ export function renderHistory(events) {
   }
 
   const fmt = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  /** @param {number} ts */
   function relativeTime(ts) {
     const diff = ts - Date.now();
     const abs = Math.abs(diff);
@@ -226,6 +256,7 @@ export function renderHistory(events) {
     return fmt.format(Math.round(diff / 86_400_000), "day");
   }
 
+  /** @type {Record<string,string>} */
   const typeLabels = {
     unfollowed: t("badgeUnfollowed"),
     unfollowable: t("badgeInaccessible"),
@@ -235,7 +266,7 @@ export function renderHistory(events) {
 
   container.innerHTML = events
     .map(
-      (e) => `
+      (/** @type {HistoryEvent} */ e) => `
       <div class="history-item">
         <img class="avatar" src="${avatarSrc(e.avatar_url)}" alt="@${escHtml(e.login)}" loading="lazy" />
         <div class="user-info">
@@ -255,6 +286,7 @@ export function renderHistory(events) {
     .join("");
 }
 
+/** @param {Set<string>} whitelist @param {GHUser[]} allUsers */
 export function renderWhitelistManager(whitelist, allUsers) {
   const container = $("whitelist-list");
   const entries = [...whitelist].map((login) => {
@@ -290,6 +322,7 @@ export function renderWhitelistManager(whitelist, allUsers) {
     .join("");
 }
 
+/** @param {"all"|"mutual"|"not-following-back"} activeTab */
 function showEmptyForTab(activeTab) {
   const key = activeTab === "mutual" ? "allFollowingBackMutual"
     : activeTab === "not-following-back" ? "allFollowingBackNotFollowingBack"
@@ -298,18 +331,24 @@ function showEmptyForTab(activeTab) {
   $("all-following-back").classList.remove("hidden");
 }
 
+/** @param {UIState} state */
 export function updateStats(state) {
-  $("count-all").textContent = state.whitelist?.size
+  const allCount = state.whitelist?.size
     ? state.unfollowers.filter((u) => !containsLogin(state.whitelist, u.login)).length
     : state.unfollowers.length;
-  $("count-mutual").textContent = state.mutuals.length;
+  $("count-all").textContent = String(allCount);
+  $("count-mutual").textContent = String(state.mutuals.length);
 
   const nfbCount = (!state.showUnfollowable && state.unfollowable?.size)
     ? state.notFollowingBack.filter((u) => !containsLogin(state.unfollowable, u.login)).length
     : state.notFollowingBack.length;
-  $("count-not-following-back").textContent = nfbCount;
+  $("count-not-following-back").textContent = String(nfbCount);
 }
 
+/**
+ * @param {{activeTab:"all"|"mutual"|"not-following-back",query:string,sortBy:string,unfollowers:GHUser[],mutuals:GHUser[],notFollowingBack:GHUser[],whitelist:Set<string>,unfollowable:Set<string>,showUnfollowable:boolean}} options
+ * @returns {GHUser[]}
+ */
 function getFilteredList({ activeTab, query, sortBy, unfollowers, mutuals, notFollowingBack, whitelist, unfollowable, showUnfollowable }) {
   let source = activeTab === "mutual"
     ? mutuals
@@ -340,6 +379,7 @@ function getFilteredList({ activeTab, query, sortBy, unfollowers, mutuals, notFo
   return [...source];
 }
 
+/** @param {UIState} state @param {ListActions} [actions] */
 export function renderList(state, actions = {}) {
   const userList = $("user-list");
   const isMutual = state.activeTab === "mutual";
@@ -445,6 +485,7 @@ export function showStartup() {
   $("screen-main").classList.add("hidden");
 }
 
+/** @param {string} msg */
 export function showLoading(msg) {
   $("loading-state").classList.remove("hidden");
   $("error-state").classList.add("hidden");
@@ -452,6 +493,7 @@ export function showLoading(msg) {
   $("loading-label").textContent = msg;
 }
 
+/** @param {string} msg @param {{title?:string,onRetry?:()=>void}} [options] */
 export function showError(msg, { title, onRetry } = {}) {
   $("loading-state").classList.add("hidden");
   $("error-state").classList.remove("hidden");
@@ -469,20 +511,24 @@ export function showResults() {
   $("results-state").classList.remove("hidden");
 }
 
+/** @param {number} pct */
 export function setProgress(pct) {
   const bar = $("progress-bar");
   bar.style.width = `${pct}%`;
-  bar.setAttribute("aria-valuenow", pct);
+  bar.setAttribute("aria-valuenow", String(pct));
 }
 
+/** @param {string} msg */
 export function showConnectError(msg) {
   const el = $("connect-error");
   el.innerHTML = msg;
   el.classList.remove("hidden");
 }
 
+/** @type {number|null} */
 let toastTimer = null;
 
+/** @param {string} msg @param {{type?:string,duration?:number}} [options] */
 export function showToast(msg, { type = "success", duration = 3000 } = {}) {
   const el = $("toast");
   el.textContent = msg;
@@ -496,6 +542,7 @@ export function showToast(msg, { type = "success", duration = 3000 } = {}) {
   }, duration);
 }
 
+/** @param {string} login */
 export function removeUserItem(login) {
   document.querySelector(`[data-login="${login}"]`)?.remove();
 }

@@ -25,6 +25,9 @@ import { getConfig, setConfig, getScenarios } from "./dev.js";
 import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
 
 /** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
+/** @typedef {{status?: string, actionType?: "follow"|"unfollow", cancelRequested?: boolean, totalCount?: number, processedCount?: number, succeededLogins?: string[], failures?: Array<{login:string,httpStatus?:number,message?:string}>, updatedAt?: number, failureReason?: string}} MassActionProgress */
+/** @typedef {{scene?: string}} CustomizationElementDataset */
+/** @typedef {{ok?:boolean,error?:string,user?:GHUser|null,oauthStage?:string,httpStatus?:number,oauthDetail?:string,job?:MassActionProgress|null}} BackgroundResponse */
 
 const {
   snapshots: SNAP,
@@ -66,7 +69,9 @@ let customizationSelectionRevision = 0;
 let refreshTimer = null;
 /** @type {number|null} */
 let searchTimeout = null;
+/** @type {Promise<void>|null} */
 let oauthLoginCompletion = null;
+/** @type {string|null} */
 let oauthLoginCompletedToken = null;
 
 function clearAutoRefresh() {
@@ -585,18 +590,29 @@ function clearMassActionProgress() {
   return removeStorage(MASS_ACTION_KEY);
 }
 
+/** @type {number|null} */
 let massProgressHideTimer = null;
+/** @type {string|null} */
 let massActionFailureNoticeKey = null;
 
+/**
+ * @param {{type:string,actionType?:string,pendingLogins?:string[]}} message
+ * @returns {Promise<BackgroundResponse|undefined>}
+ */
 function sendBackgroundMessage(message) {
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response) => {
+    chrome.runtime.sendMessage(message, (/** @type {BackgroundResponse|undefined} */ response) => {
       if (chrome.runtime.lastError) return reject(chrome.runtime.lastError);
       resolve(response);
     });
   });
 }
 
+/**
+ * @param {"follow"|"unfollow"} actionType
+ * @param {GHUser[]} items
+ * @returns {Promise<boolean>}
+ */
 async function startMassActionInBackground(actionType, items) {
   try {
     const response = await sendBackgroundMessage({
@@ -617,6 +633,7 @@ async function startMassActionInBackground(actionType, items) {
   }
 }
 
+/** @param {MassActionProgress|null} progress */
 async function syncMassActionProgress(progress) {
   if (!progress) {
     if (massProgressHideTimer !== null) {
@@ -699,12 +716,13 @@ async function syncMassActionProgress(progress) {
     const noticeKey = `${progress.updatedAt}:${firstFailure.login}`;
     if (noticeKey !== massActionFailureNoticeKey) {
       massActionFailureNoticeKey = noticeKey;
+      const httpStatus = firstFailure.httpStatus ?? 0;
       const message = progress.actionType === "unfollow"
-        ? firstFailure.httpStatus === 403 || firstFailure.httpStatus === 404
+        ? httpStatus === 403 || httpStatus === 404
           ? t("errorUnfollowInaccessible", { login: firstFailure.login })
-          : firstFailure.httpStatus === 429
+          : httpStatus === 429
             ? t("errorRateLimit")
-            : firstFailure.httpStatus >= 500
+            : httpStatus >= 500
               ? t("errorGitHubTemp")
               : t("errorUnfollow", { login: firstFailure.login, message: firstFailure.message || t("apiNetworkError") })
         : t("errorFollow", { login: firstFailure.login, message: firstFailure.message || t("apiNetworkError") });
@@ -1045,7 +1063,12 @@ async function handleConnect() {
   }
 }
 
-async function completeOAuthLogin(token, user) {
+/**
+ * @param {string} token
+ * @param {GHUser|null} [user]
+ * @returns {Promise<void>}
+ */
+async function completeOAuthLogin(token, user = null) {
   if (oauthLoginCompletedToken === token) return;
   if (oauthLoginCompletion) return oauthLoginCompletion;
 
@@ -1081,10 +1104,13 @@ async function handleOAuthConnect() {
       if (response?.oauthStage === "backend_wake") {
         throw new Error(t("oauthBackendWakeFailed"));
       }
-      const stage = stages.has(response?.oauthStage) ? response.oauthStage : null;
-      const status = Number.isInteger(response?.httpStatus) ? ` HTTP ${response.httpStatus}` : "";
-      const detail = typeof response?.oauthDetail === "string" && response.oauthDetail
-        ? ` - ${response.oauthDetail}`
+      const oauthStage = response?.oauthStage;
+      const stage = typeof oauthStage === "string" && stages.has(oauthStage) ? oauthStage : null;
+      const httpStatus = response?.httpStatus;
+      const status = typeof httpStatus === "number" && Number.isInteger(httpStatus) ? ` HTTP ${httpStatus}` : "";
+      const oauthDetail = response?.oauthDetail;
+      const detail = typeof oauthDetail === "string" && oauthDetail
+        ? ` - ${oauthDetail}`
         : "";
       const diagnostic = stage ? ` [${stage}${status}${detail}]` : "";
       throw new Error(`${t("oauthConnectError")}${diagnostic}`);
@@ -1137,9 +1163,10 @@ function closeCustomization() {
 
 function syncCustomizationPanel() {
   document.querySelectorAll(".scene-card").forEach((card) => {
-    const active = card.dataset.scene === currentCustomization.scene;
-    card.classList.toggle("active", active);
-    card.setAttribute("aria-checked", active ? "true" : "false");
+    const sceneCard = /** @type {HTMLElement & {dataset: DOMStringMap}} */ (card);
+    const active = sceneCard.dataset.scene === currentCustomization.scene;
+    sceneCard.classList.toggle("active", active);
+    sceneCard.setAttribute("aria-checked", active ? "true" : "false");
   });
 }
 
@@ -1227,10 +1254,13 @@ let listenersBound = false;
 function bindEventListeners() {
   if (listenersBound) return;
   listenersBound = true;
-  chrome.storage.onChanged.addListener((changes, areaName) => {
+  chrome.storage.onChanged.addListener((
+    /** @type {Record<string,{newValue?:unknown}>} */ changes,
+    /** @type {string} */ areaName
+  ) => {
     if (areaName !== "local") return;
     if (changes[MASS_ACTION_KEY]) {
-      syncMassActionProgress(changes[MASS_ACTION_KEY].newValue).catch(console.error);
+      syncMassActionProgress(/** @type {MassActionProgress|null|undefined} */ (changes[MASS_ACTION_KEY].newValue) || null).catch(console.error);
     }
 
     const newToken = changes[STORAGE_KEYS.token]?.newValue;
@@ -1297,7 +1327,8 @@ function bindEventListeners() {
 
   document.querySelectorAll(".scene-card").forEach((card) => {
     card.addEventListener("click", () => {
-      const scene = card.dataset.scene;
+      const sceneCard = /** @type {HTMLElement & {dataset: DOMStringMap}} */ (card);
+      const scene = sceneCard.dataset.scene;
       if (scene) persistCustomization(scene).catch(console.error);
     });
   });

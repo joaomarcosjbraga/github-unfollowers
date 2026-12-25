@@ -6,6 +6,9 @@
  *   disabled: boolean,
  *   checked: boolean,
  *   dataset: DOMStringMap,
+ *   alt: string,
+ *   name: string,
+ *   open: boolean,
  * }} AppElement
  */
 
