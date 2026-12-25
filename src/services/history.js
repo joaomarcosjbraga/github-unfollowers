@@ -3,9 +3,9 @@
  * Guarda eventos por 30 dias no chrome.storage.local.
  */
 
-import { getStorage, setStorage } from "./storage.js";
+import { getStorage, setStorage } from "../core/storage.js";
 
-export const HISTORY_STORAGE_KEY = "event_history_v1";
+const HISTORY_STORAGE_KEY = "event_history_v1";
 const STORAGE_KEY = HISTORY_STORAGE_KEY;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
 

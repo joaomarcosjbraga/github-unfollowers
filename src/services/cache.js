@@ -1,5 +1,5 @@
-import { getStorage, setStorage } from "./storage.js";
-import { STORAGE_KEYS, PAGE_SIZE } from "./constants.js";
+import { getStorage, setStorage } from "../core/storage.js";
+import { STORAGE_KEYS, PAGE_SIZE } from "../core/constants.js";
 
 const MEMORY_TTL = 5 * 60 * 1000;   // 5 min: validade na memória
 const STORAGE_TTL = 60 * 60 * 1000; // 1 h: validade persistida

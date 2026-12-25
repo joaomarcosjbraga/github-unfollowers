@@ -1,13 +1,12 @@
-import { STORAGE_KEYS, GITHUB_API, BG_ALARM_INTERVAL_MINUTES, PAGE_SIZE } from "./constants.js";
-import { getStorage, setStorage, setStorageMulti } from "./storage.js";
-import { computeRelationshipLists, sleep } from "./utils.js";
-import { mockFetch } from "./dev.js";
-import { initI18n, t } from "./i18n.js";
-import { state } from "./store.js";
-import { getRateLimitDelay, ghFetch } from "./api.js";
-import { addEvent } from "./history.js";
-import { connectWithGitHub } from "./oauth.js";
-import { addAccountUnfollowable, removeAccountUnfollowable } from "./account.js";
+import { STORAGE_KEYS, GITHUB_API, BG_ALARM_INTERVAL_MINUTES, PAGE_SIZE } from "../core/constants.js";
+import { getStorage, setStorage, setStorageMulti } from "../core/storage.js";
+import { computeRelationshipLists, sleep } from "../shared/utils.js";
+import { initI18n, t } from "../shared/i18n.js";
+import { state } from "../core/store.js";
+import { getRateLimitDelay, ghFetch } from "../api/github.js";
+import { addEvent } from "../services/history.js";
+import { connectWithGitHub } from "../services/oauth.js";
+import { addAccountUnfollowable, removeAccountUnfollowable } from "../api/account.js";
 
 /** @typedef {Error & {httpStatus?:number,isServerError?:boolean,oauthStage?:string,oauthDetail?:string}} BackgroundError */
 /** @typedef {{login:string,httpStatus?:number,message?:string}} MassActionFailure */
@@ -174,8 +173,7 @@ async function removeStaleUnfollowable(user, followers, token) {
 async function bgFetch(path, token) {
   let res;
   try {
-    const mockRes = await mockFetch(path);
-    res = mockRes || await fetch(`${GITHUB_API}${path}`, {
+    res = await fetch(`${GITHUB_API}${path}`, {
       headers: buildHeaders(token),
       signal: AbortSignal.timeout(20_000),
     });
@@ -205,8 +203,7 @@ async function fetchAllPages(path, token) {
   while (true) {
     let res;
     try {
-      const mockRes = await mockFetch(path);
-      res = mockRes || await fetch(`${GITHUB_API}${path}?per_page=${PAGE_SIZE}&page=${page}`, {
+      res = await fetch(`${GITHUB_API}${path}?per_page=${PAGE_SIZE}&page=${page}`, {
         headers: buildHeaders(token),
         signal: AbortSignal.timeout(20_000),
       });

@@ -1,15 +1,14 @@
-import { state } from "./store.js";
-import { removeStorage } from "./storage.js";
-import * as cache from "./cache.js";
-import { STORAGE_KEYS, GITHUB_API, FETCH_TIMEOUT_MS, MAX_RETRIES, PAGE_SIZE } from "./constants.js";
-import { httpFriendlyMessage, sleep } from "./utils.js";
-import { mockFetch } from "./dev.js";
-import { t } from "./i18n.js";
+import { state } from "../core/store.js";
+import { removeStorage } from "../core/storage.js";
+import * as cache from "../services/cache.js";
+import { STORAGE_KEYS, GITHUB_API, FETCH_TIMEOUT_MS, MAX_RETRIES, PAGE_SIZE } from "../core/constants.js";
+import { httpFriendlyMessage, sleep } from "../shared/utils.js";
+import { t } from "../shared/i18n.js";
 
 /** @typedef {Error & {httpStatus?: number, isServerError?: boolean, isAuthError?: boolean}} ApiError */
 
 // Re-exporta helpers de cache
-export { loadFromStorage as initCache, saveToStorage as persistCache, clear as clearCache } from "./cache.js";
+export { loadFromStorage as initCache, saveToStorage as persistCache, clear as clearCache } from "../services/cache.js";
 
 // ---------------------------------------------------------------------------
 // Rate limit tracking
@@ -124,13 +123,6 @@ async function fetchWithRetry(url, options = {}) {
  * @returns {Promise<unknown>}
  */
 export async function ghFetch(path, method = "GET") {
-  const mockRes = await mockFetch(path, method);
-  if (mockRes) {
-    if (mockRes.status === 401) throw authError(t("connectErrorSession"));
-    if (mockRes.status >= 400) throw await buildApiError(mockRes);
-    return method === "DELETE" || mockRes.status === 204 ? null : mockRes.json();
-  }
-
   const res = await fetchWithRetry(`${GITHUB_API}${path}`, { headers: buildHeaders(), method });
   return method === "DELETE" || res.status === 204 ? null : res.json();
 }
@@ -149,17 +141,6 @@ async function fetchPage(path, page) {
   const cached = cache.get(path, page);
   const headers = { ...buildHeaders() };
   if (cached?.etag) headers["If-None-Match"] = cached.etag;
-
-  const mockRes = await mockFetch(path);
-  if (mockRes) {
-    if (mockRes.status === 304 && cached) return /** @type {GHUser[]} */ (cached.data);
-    if (mockRes.status === 401) throw authError(t("connectErrorSession"));
-    if (!mockRes.ok) throw await buildApiError(mockRes);
-    const data = /** @type {GHUser[]} */ (await mockRes.json());
-    const etag = mockRes.headers.get("ETag");
-    if (etag) cache.set(path, page, data, etag);
-    return data;
-  }
 
   const res = await fetchWithRetry(`${GITHUB_API}${path}?per_page=${PAGE_SIZE}&page=${page}`, { headers });
   if (res.status === 304 && cached) return /** @type {GHUser[]} */ (cached.data);

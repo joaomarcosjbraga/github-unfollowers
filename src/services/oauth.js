@@ -1,5 +1,5 @@
-import { OAUTH_BACKEND_URL } from "./constants.js";
-import { t } from "./i18n.js";
+import { OAUTH_BACKEND_URL } from "../core/constants.js";
+import { t } from "../shared/i18n.js";
 
 const BACKEND_WAKE_TIMEOUT_MS = 90_000;
 const BACKEND_HEALTH_TIMEOUT_MS = 12_000;

@@ -1,10 +1,10 @@
 /** Persistência e aplicação das cenas personalizáveis do header. */
 
-import { getStorage } from "./storage.js";
+import { getStorage } from "../core/storage.js";
 
 export const CUSTOMIZATION_STORAGE_KEY = "customization_v1";
 
-export const CUSTOM_SCENES = [
+const CUSTOM_SCENES = [
   { id: "classic", label: "Bela da noite" },
   { id: "desert", label: "Deserto" },
   { id: "desert2", label: "Deserto 2" },

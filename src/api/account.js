@@ -1,10 +1,10 @@
-import { OAUTH_BACKEND_URL, FETCH_TIMEOUT_MS } from "./constants.js";
-import { state } from "./store.js";
-import { t } from "./i18n.js";
+import { OAUTH_BACKEND_URL, FETCH_TIMEOUT_MS } from "../core/constants.js";
+import { state } from "../core/store.js";
+import { t } from "../shared/i18n.js";
 
 const ACCOUNT_URL = new URL("/v1/account", OAUTH_BACKEND_URL);
 
-/** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} AccountApiError */
+/** @typedef {Error & {isAuthError?:boolean,httpStatus?:number,responseError?:string}} AccountApiError */
 /** @typedef {{whitelist:string[],unfollowable:string[],scene:string,locale:string}} LegacyAccountData */
 /** @typedef {LegacyAccountData & {legacyImported:boolean}} AccountState */
 /** @typedef {{locale?:string,scene?:string}} AccountPreferences */
@@ -62,10 +62,15 @@ async function request(path, method = "GET", body, token = state.token) {
       error: responseError,
       extensionId: chrome.runtime.id,
     });
-    const error = /** @type {AccountApiError} */ (
-      new Error(t("accountSyncHttpError", { status: response.status }))
-    );
+    const message = responseError === "origin_not_allowed"
+      ? t("accountSyncOriginError", { extensionId: chrome.runtime.id })
+      : t("accountSyncHttpError", {
+        status: response.status,
+        error: responseError,
+      });
+    const error = /** @type {AccountApiError} */ (new Error(message));
     error.httpStatus = response.status;
+    error.responseError = responseError;
     throw error;
   }
 

@@ -1,7 +1,7 @@
-import { $ } from "./dom.js";
-import { escHtml } from "./utils.js";
-import { VIRTUAL_SCROLL_THRESHOLD, ITEM_HEIGHT_PX, OVERSCAN_ITEMS, VIRTUAL_SCROLL_MAX_POOL } from "./constants.js";
-import { t, tHtml, getIntlLocale } from "./i18n.js";
+import { $ } from "../shared/dom.js";
+import { escHtml } from "../shared/utils.js";
+import { VIRTUAL_SCROLL_THRESHOLD, ITEM_HEIGHT_PX, OVERSCAN_ITEMS, VIRTUAL_SCROLL_MAX_POOL } from "../core/constants.js";
+import { t, tHtml, getIntlLocale } from "../shared/i18n.js";
 
 /** @typedef {{followUser?: (login:string)=>void, unfollowUser?: (login:string)=>void, onWhitelistToggle?: (login:string)=>void, isMutual?: boolean, isNotFollowingBack?: boolean, whitelist?: Set<string>, unfollowableSet?: Set<string>|null}} ListActions */
 /** @typedef {{activeTab:"all"|"mutual"|"not-following-back", query:string, sortBy:string, unfollowers:GHUser[], mutuals:GHUser[], notFollowingBack:GHUser[], newUnfollowers:GHUser[], newMutuals:GHUser[], newNotFollowingBack:GHUser[], whitelist:Set<string>, unfollowable:Set<string>, showUnfollowable:boolean}} UIState */

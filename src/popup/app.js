@@ -1,11 +1,11 @@
-import * as api from "./api.js";
-import { $ } from "./dom.js";
-import { resetState, state } from "./store.js";
-import { setStorageMulti, removeStorage, getStorage, setStorage } from "./storage.js";
+import * as api from "../api/github.js";
+import { $ } from "../shared/dom.js";
+import { resetState, state } from "../core/store.js";
+import { setStorageMulti, removeStorage, getStorage, setStorage } from "../core/storage.js";
 import * as ui from "./ui.js";
-import { computeRelationshipLists, sleep, escHtml } from "./utils.js";
-import { STORAGE_KEYS, AUTO_REFRESH_MS, IS_DEV_MODE } from "./constants.js";
-import { addEvent, loadHistory, clearHistory } from "./history.js";
+import { computeRelationshipLists, sleep } from "../shared/utils.js";
+import { STORAGE_KEYS, AUTO_REFRESH_MS } from "../core/constants.js";
+import { addEvent, loadHistory, clearHistory } from "../services/history.js";
 import {
   loadAccountState,
   importLegacyAccountData,
@@ -14,17 +14,17 @@ import {
   removeAccountWhitelist,
   addAccountUnfollowable,
   removeAccountUnfollowable,
-} from "./account.js";
+} from "../api/account.js";
 import {
   loadCustomization,
   applyCustomization,
   DEFAULT_CUSTOMIZATION,
   CUSTOMIZATION_STORAGE_KEY,
-} from "./theme.js";
-import { getConfig, setConfig, getScenarios } from "./dev.js";
-import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
+} from "../services/theme.js";
+import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "../shared/i18n.js";
 
 /** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
+/** @typedef {{whitelist:string[],unfollowable:string[],scene:string,locale:string,legacyImported:boolean}} AccountState */
 /** @typedef {{status?: string, actionType?: "follow"|"unfollow", cancelRequested?: boolean, totalCount?: number, processedCount?: number, succeededLogins?: string[], failures?: Array<{login:string,httpStatus?:number,message?:string}>, updatedAt?: number, failureReason?: string}} MassActionProgress */
 /** @typedef {{scene?: string}} CustomizationElementDataset */
 /** @typedef {{ok?:boolean,error?:string,user?:GHUser|null,oauthStage?:string,httpStatus?:number,oauthDetail?:string,job?:MassActionProgress|null}} BackgroundResponse */
@@ -154,6 +154,7 @@ async function syncAccountData() {
   const legacyUnfollowable = accountChanged ? [] : normalizeStoredLogins(storedUnfollowable);
   const legacyCustomization = accountChanged ? DEFAULT_CUSTOMIZATION : storedCustomization;
   const legacyLocale = accountChanged ? "pt" : getLocale();
+  /** @type {AccountState} */
   let account = await loadAccountState();
   if (!account.legacyImported) {
     await importLegacyAccountData({
@@ -1193,62 +1194,6 @@ function persistCustomization(scene) {
   });
 }
 
-/** @type {string|null} */
-let devPanelActiveId = null;
-
-async function openDevPanel() {
-  const panel = $("dev-panel");
-  if (!panel) return;
-  panel.classList.remove("hidden");
-  await renderDevScenarios();
-}
-
-function closeDevPanel() {
-  const panel = $("dev-panel");
-  if (panel) panel.classList.add("hidden");
-}
-
-async function renderDevScenarios() {
-  const container = $("dev-scenarios");
-  if (!container) return;
-
-  const config = await getConfig();
-  devPanelActiveId = config?.enabled ? config.scenario : null;
-
-  const scenarios = getScenarios();
-  container.innerHTML = scenarios.map((s) => `
-    <button class="dev-scenario${devPanelActiveId === s.id ? " active" : ""}" data-id="${s.id}">
-      <div class="dev-scenario-radio"></div>
-      <div class="dev-scenario-info">
-        <div class="dev-scenario-name">${s.name}</div>
-        <div class="dev-scenario-desc">${s.description}</div>
-      </div>
-    </button>
-  `).join("");
-
-  container.querySelectorAll(".dev-scenario").forEach((element) => {
-    const btn = /** @type {AppElement} */ (element);
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.id;
-      if (!id) return;
-      const newId = devPanelActiveId === id ? null : id;
-      devPanelActiveId = newId;
-      const config = newId
-        ? { enabled: true, scenario: newId, latency: 0 }
-        : { enabled: false, scenario: null, latency: 0 };
-      setConfig(config).then(() => renderDevScenarios()).catch(console.error);
-    });
-  });
-}
-
-function initDevPanel() {
-  $("dev-close")?.addEventListener("click", closeDevPanel);
-  $("dev-clear")?.addEventListener("click", () => {
-    devPanelActiveId = null;
-    setConfig({ enabled: false, scenario: null, latency: 0 }).then(() => renderDevScenarios()).catch(console.error);
-  });
-}
-
 let listenersBound = false;
 
 function bindEventListeners() {
@@ -1346,19 +1291,6 @@ function bindEventListeners() {
   $("menu-refresh").addEventListener("click", () => { closeMenu(); handleRefresh(); });
   $("menu-report")?.addEventListener("click", () => closeMenu());
   $("menu-logout").addEventListener("click", () => { closeMenu(); handleLogout(); });
-
-  // Dev panel
-  if (IS_DEV_MODE) {
-    const menuDev = $("menu-dev");
-    if (menuDev) menuDev.style.display = "";
-    if (menuDev) {
-      menuDev.addEventListener("click", () => {
-        closeMenu();
-        openDevPanel();
-      });
-    }
-    initDevPanel();
-  }
 
   $("nav-tab-results").addEventListener("click", () => showMainTab("results"));
   $("nav-tab-history").addEventListener("click", () => showMainTab("history"));

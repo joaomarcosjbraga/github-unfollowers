@@ -124,7 +124,7 @@ O backend está no repositório separado [`unfollowers-api`](../unfollowers-api)
 1. Crie uma OAuth App nas configurações do GitHub. Use `http://localhost:3000/auth/callback` no desenvolvimento e `https://unfollowers-api-icys.onrender.com/auth/callback` em produção.
 2. Copie `../unfollowers-api/.env.example` para `../unfollowers-api/.env`. Preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `EXTENSION_IDS` e `DATABASE_URL`. Configure `DATABASE_URL` com a URL do PostgreSQL (por exemplo, Neon) somente no ambiente do backend; não a inclua na extensão nem no Git. O ID da extensão aparece em `chrome://extensions` com o modo de desenvolvedor ativo.
 3. Execute `cd ../unfollowers-api && npm run start:local`.
-4. Para desenvolvimento local, configure `OAUTH_BACKEND_URL` em `src/constants.js` como `http://localhost:3000` e permita `http://localhost:3000/*` em `manifest.json`. Para produção, a extensão usa `https://unfollowers-api-icys.onrender.com`; configure a mesma origem em `PUBLIC_BASE_URL` no Render e permita o ID publicado em `EXTENSION_IDS`.
+4. Para desenvolvimento local, configure `OAUTH_BACKEND_URL` em `src/core/constants.js` como `http://localhost:3000` e permita `http://localhost:3000/*` em `manifest.json`. Para produção, a extensão usa `https://unfollowers-api-icys.onrender.com`; configure a mesma origem em `PUBLIC_BASE_URL` no Render e permita o ID publicado em `EXTENSION_IDS`.
 
 O client secret e `DATABASE_URL` ficam exclusivamente no ambiente do backend. Não os coloque na extensão, no Git ou em tickets. O backend associa whitelist, contas inacessíveis, cena do painel e idioma ao ID numérico da conta GitHub; histórico, cache e token permanecem locais. A extensão usa PKCE, estado aleatório e um ticket de uso único; o backend mantém apenas o código OAuth temporariamente em memória. As chamadas subsequentes à API do GitHub continuam sendo feitas diretamente pela extensão. O login OAuth só estará disponível para usuários após o backend ser hospedado e a URL HTTPS ser configurada na extensão.
 
@@ -161,26 +161,33 @@ O client secret e `DATABASE_URL` ficam exclusivamente no ambiente do backend. N�
 github-unfollowers/
 ├── manifest.json           Configuração da extensão (MV3)
 ├── src/
+│   ├── index.html          Interface principal do popup
+│   ├── style.css           Estilos do popup
+│   ├── main.js             Bootstrap do popup
+│   ├── api/
+│   │   ├── account.js      Cliente da API de dados da conta
+│   │   └── github.js       Cliente da GitHub REST API
+│   ├── background/
+│   │   └── index.js        Service worker
+│   ├── core/
+│   │   ├── constants.js    Constantes compartilhadas
+│   │   ├── storage.js      Wrapper para chrome.storage.local
+│   │   └── store.js        Estado global
 │   ├── popup/
-│   │   ├── popup.html      Interface principal
-│   │   ├── popup.css       Estilos do tema escuro
-│   │   └── main.js         Bootstrap do popup
-│   ├── account.js          Cliente da API de dados da conta
-│   ├── app.js              Lógica principal, eventos, follow/unfollow
-│   ├── api.js              GitHub REST API com retry, rate-limit, ETag cache
-│   ├── oauth.js            Login OAuth com PKCE
-│   ├── ui.js               Renderização, histórico, whitelist, virtual scroll
-│   ├── background.js       Service worker: autenticação OAuth, ações em massa e detecção de mudanças
-│   ├── store.js            Estado global compartilhado
-│   ├── storage.js          Wrapper tipado para chrome.storage.local
-│   ├── cache.js            Cache ETag por página
-│   ├── constants.js        Constantes compartilhadas
-│   ├── dom.js              Helpers $() e $$()
-│   ├── history.js          Histórico de eventos (30 dias)
-│   ├── i18n.js             Internacionalização (português do Brasil e inglês)
-│   ├── theme.js            Gerenciamento das cenas do header
-│   ├── utils.js            Funções utilitárias
-│   └── dev.js              Mock de cenários de erro (dev)
+│   │   ├── app.js          Lógica e eventos do popup
+│   │   └── ui.js           Renderização da interface
+│   ├── services/
+│   │   ├── cache.js        Cache ETag
+│   │   ├── history.js      Histórico de eventos (30 dias)
+│   │   ├── oauth.js        Login OAuth com PKCE
+│   │   └── theme.js        Cenas do header
+│   ├── shared/
+│   │   ├── dom.js          Helpers de DOM
+│   │   ├── i18n.js         Internacionalização
+│   │   └── utils.js        Funções utilitárias
+│   └── types.d.ts          Tipos globais
+├── assets/
+│   └── themes/             Imagens das cenas do header
 └── icons/
     ├── icon16.png
     ├── icon48.png

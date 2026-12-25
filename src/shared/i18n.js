@@ -1,6 +1,6 @@
-import { getStorage, setStorage } from "./storage.js";
+import { getStorage, setStorage } from "../core/storage.js";
 
-export const LOCALE_STORAGE_KEY = "locale_v1";
+const LOCALE_STORAGE_KEY = "locale_v1";
 export const SUPPORTED_LOCALES = ["pt", "en"];
 const DEFAULT = "pt";
 /** @type {Record<string, string>} */
@@ -104,20 +104,12 @@ const TRANSLATIONS = {
     menuOptions: "Opções",
     customizePanel: "Personalizar painel",
     menuRefresh: "Recarregar dados",
-    menuDev: "Simular erros",
     menuReport: "Reportar problema",
     menuLogout: "Desconectar",
     menuLanguage: "Idioma: {lang}",
     langPickerTitle: "Seleccionar idioma",
     langPickerClose: "Fechar seletor de idioma",
     langPickerSearchPlaceholder: "Buscar idioma...",
-
-    // -- Dev panel --
-    devTitle: "Simulação de Erros",
-    devDescription: "Selecione um cenário para simular comportamento da API.",
-    devClear: "Limpar simulação",
-    devHint: "As configurações persistem no armazenamento local.",
-    devClose: "Fechar",
 
     // -- Badges --
     badgeInaccessible: "Inacessível",
@@ -164,7 +156,9 @@ const TRANSLATIONS = {
     accountSyncError:
       "Não foi possível sincronizar os dados da conta. Verifique sua conexão e tente novamente.",
     accountSyncHttpError:
-      "O backend recusou a sincronização dos dados da conta (HTTP {status}).",
+      "O backend recusou a sincronização dos dados da conta (HTTP {status}; código: {error}).",
+    accountSyncOriginError:
+      "O backend não autorizou esta origem da extensão (ID: {extensionId}).",
 
     // -- Generic error --
     errorTitle: "Algo deu errado",
@@ -292,19 +286,12 @@ const TRANSLATIONS = {
     menuOptions: "Options",
     customizePanel: "Customize panel",
     menuRefresh: "Refresh data",
-    menuDev: "Simulate errors",
     menuReport: "Report issue",
     menuLogout: "Disconnect",
     menuLanguage: "Language: {lang}",
     langPickerTitle: "Select language",
     langPickerClose: "Close language selector",
     langPickerSearchPlaceholder: "Search language...",
-
-    devTitle: "Error Simulation",
-    devDescription: "Select a scenario to simulate API behavior.",
-    devClear: "Clear simulation",
-    devHint: "Settings persist in local storage.",
-    devClose: "Close",
 
     badgeInaccessible: "Inaccessible",
     badgeMutual: "Mutual",
@@ -346,7 +333,9 @@ const TRANSLATIONS = {
     accountSyncError:
       "Could not sync account data. Check your connection and try again.",
     accountSyncHttpError:
-      "The backend rejected account synchronization (HTTP {status}).",
+      "The backend rejected account synchronization (HTTP {status}; code: {error}).",
+    accountSyncOriginError:
+      "The backend did not authorize this extension origin (ID: {extensionId}).",
 
     errorTitle: "Something went wrong",
     errorRetry: "Try again",
