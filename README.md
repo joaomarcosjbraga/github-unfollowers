@@ -39,9 +39,8 @@
 - Deixe de siga / Siga diretamente pela extensão
 - Ações em massa com confirmação
 - Retomada automática de ações interrompidas
-- Whitelist de usuários ignorados
+- Whitelist de usuários ignorados, sincronizada por conta GitHub
 - Histórico de eventos (follow, unfollow, inacessível)
-- Export/import de dados como JSON
 
 </td>
 </tr>
@@ -50,7 +49,7 @@
 
 ### Interface
 
-- Tema dark/light com alternância
+- Interface em tema escuro
 - Busca por username em tempo real
 - Links diretos para o perfil de cada usuário
 - Badge no ícone com novos não-seguidores
@@ -62,7 +61,7 @@
 
 ### Técnico
 
-- Cache local com Chrome Storage API
+- Cache, histórico e sessão locais; whitelist, contas inacessíveis, cena do painel e idioma sincronizados com o backend por conta GitHub
 - Rate-limit awareness com retry automático
 - Virtual scroll para listas grandes (50+)
 - Login OAuth com PKCE e troca de código no backend
@@ -120,14 +119,14 @@
 
 ### Backend OAuth
 
-O backend está no repositório separado [`unfollowers-api`](../unfollowers-api), usa apenas módulos nativos do Node.js (20.6 ou superior) e deve ser clonado ao lado deste projeto. Para executá-lo localmente:
+O backend está no repositório separado [`unfollowers-api`](../unfollowers-api), usa Node.js 20.6 ou superior e o driver `pg`, e deve ser clonado ao lado deste projeto. Para executá-lo localmente:
 
 1. Crie uma OAuth App nas configurações do GitHub. Use `http://localhost:3000/auth/callback` no desenvolvimento e `https://unfollowers-api-icys.onrender.com/auth/callback` em produção.
-2. Copie `../unfollowers-api/.env.example` para `../unfollowers-api/.env`. Preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `EXTENSION_IDS`. O ID da extensão aparece em `chrome://extensions` com o modo de desenvolvedor ativo.
+2. Copie `../unfollowers-api/.env.example` para `../unfollowers-api/.env`. Preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `EXTENSION_IDS` e `DATABASE_URL`. Configure `DATABASE_URL` com a URL do PostgreSQL (por exemplo, Neon) somente no ambiente do backend; não a inclua na extensão nem no Git. O ID da extensão aparece em `chrome://extensions` com o modo de desenvolvedor ativo.
 3. Execute `cd ../unfollowers-api && npm run start:local`.
 4. Para desenvolvimento local, configure `OAUTH_BACKEND_URL` em `src/constants.js` como `http://localhost:3000` e permita `http://localhost:3000/*` em `manifest.json`. Para produção, a extensão usa `https://unfollowers-api-icys.onrender.com`; configure a mesma origem em `PUBLIC_BASE_URL` no Render e permita o ID publicado em `EXTENSION_IDS`.
 
-O client secret fica exclusivamente no ambiente do backend. Não o coloque na extensão, no Git ou em tickets. A extensão usa PKCE, estado aleatório e um ticket de uso único; o backend mantém apenas o código OAuth temporariamente em memória. As chamadas subsequentes à API do GitHub continuam sendo feitas diretamente pela extensão. O login OAuth só estará disponível para usuários após o backend ser hospedado e a URL HTTPS ser configurada na extensão.
+O client secret e `DATABASE_URL` ficam exclusivamente no ambiente do backend. Não os coloque na extensão, no Git ou em tickets. O backend associa whitelist, contas inacessíveis, cena do painel e idioma ao ID numérico da conta GitHub; histórico, cache e token permanecem locais. A extensão usa PKCE, estado aleatório e um ticket de uso único; o backend mantém apenas o código OAuth temporariamente em memória. As chamadas subsequentes à API do GitHub continuam sendo feitas diretamente pela extensão. O login OAuth só estará disponível para usuários após o backend ser hospedado e a URL HTTPS ser configurada na extensão.
 
 ### Atalhos de Teclado
 
@@ -151,7 +150,8 @@ O client secret fica exclusivamente no ambiente do backend. Não o coloque na ex
 | Chrome Extensions Manifest V3 | Service worker, popup, storage |
 | GitHub REST API | Dados de seguidores e seguindo |
 | Node.js | Troca do código OAuth no backend |
-| Chrome Storage API | Persistência local de dados |
+| Chrome Storage API | Sessão, cache e histórico locais |
+| PostgreSQL | Whitelist e preferências por conta GitHub |
 
 ---
 
@@ -163,11 +163,9 @@ github-unfollowers/
 ├── src/
 │   ├── popup/
 │   │   ├── popup.html      Interface principal
-│   │   ├── popup.css       Estilos e tema dark/light
+│   │   ├── popup.css       Estilos do tema escuro
 │   │   └── main.js         Bootstrap do popup
-│   ├── import/
-│   │   ├── import.html     Página dedicada de importação
-│   │   └── import.js       Lógica da página de importação
+│   ├── account.js          Cliente da API de dados da conta
 │   ├── app.js              Lógica principal, eventos, follow/unfollow
 │   ├── api.js              GitHub REST API com retry, rate-limit, ETag cache
 │   ├── oauth.js            Login OAuth com PKCE
@@ -180,8 +178,7 @@ github-unfollowers/
 │   ├── dom.js              Helpers $() e $$()
 │   ├── history.js          Histórico de eventos (30 dias)
 │   ├── i18n.js             Internacionalização (português do Brasil e inglês)
-│   ├── theme.js            Gerenciamento de tema dark/light
-│   ├── whitelist.js        Gerenciamento da whitelist
+│   ├── theme.js            Gerenciamento das cenas do header
 │   ├── utils.js            Funções utilitárias
 │   └── dev.js              Mock de cenários de erro (dev)
 └── icons/

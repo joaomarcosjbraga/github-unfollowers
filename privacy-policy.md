@@ -10,7 +10,7 @@ Esta Política de Privacidade descreve quais informações são utilizadas pela 
 
 ## Coleta de Dados
 
-O GitHub Unfollowers não coleta listas de seguidores, resultados da análise ou dados para publicidade.
+O GitHub Unfollowers não coleta listas de seguidores nem resultados da análise para publicidade.
 
 A extensão utiliza a API oficial do GitHub. O login pode ser feito com um token pessoal fornecido pelo usuário ou por OAuth, usando o backend configurado pelo operador da extensão para concluir a autenticação.
 
@@ -23,31 +23,34 @@ As informações obtidas através da API do GitHub são utilizadas apenas para:
 - Exibir resultados ao usuário dentro da extensão;
 - Permitir ações relacionadas ao gerenciamento de follows.
 
-As listas e os resultados são processados localmente e não são enviados ao backend OAuth.
+As listas de seguidores e os resultados da análise são processados localmente e não são enviados ao backend.
 
-Durante o login OAuth, o backend recebe o código temporário de autorização do GitHub e o troca por um token. O código e o token são tratados apenas em memória durante a autenticação; não são armazenados ou registrados em logs pelo backend. O token é enviado à extensão e salvo no armazenamento local do navegador.
+Durante o login OAuth, o backend recebe o código temporário de autorização do GitHub e o troca por um token. O código e o token não são persistidos pelo backend. Para sincronizar os dados da conta, a extensão envia o token ao backend por HTTPS; ele é validado com o GitHub e não é armazenado no banco de dados nem registrado em logs. O backend mantém temporariamente, em memória, um hash do token para cache da validação.
+
+O backend armazena em PostgreSQL, vinculados ao ID numérico da conta GitHub, a whitelist, as contas inacessíveis, a cena escolhida para o header e o idioma selecionado. O login público da conta também é mantido para identificar a conta. Esses dados são usados somente para sincronizar as preferências e listas entre instalações da extensão.
 
 ## Armazenamento Local
 
-A extensão pode utilizar o armazenamento local disponibilizado pelo navegador (Chrome Storage) para salvar preferências ou informações necessárias ao funcionamento da extensão.
+A extensão utiliza o armazenamento local do navegador (Chrome Storage) para manter o token de acesso, o histórico e informações de cache necessárias ao funcionamento.
 
-Preferências, listas em cache e o token de acesso permanecem no dispositivo do usuário. O backend não persiste o token nem os dados consultados pela extensão.
+O token, o histórico e o cache permanecem no dispositivo do usuário. A whitelist, as contas inacessíveis e as preferências de cena e idioma são sincronizadas pelo backend e armazenadas no PostgreSQL.
 
 ## Compartilhamento de Dados
 
-O GitHub Unfollowers não vende nem compartilha listas ou resultados com terceiros.
+O GitHub Unfollowers não vende nem compartilha listas de seguidores ou resultados com terceiros.
 
-Na opção OAuth, o código de autorização é enviado pelo GitHub ao backend configurado para a troca por token. As chamadas posteriores à API e os dados de perfil são enviados diretamente entre a extensão e o GitHub. O token pessoal inserido manualmente é enviado diretamente do navegador ao GitHub.
+Na opção OAuth, o código de autorização é enviado pelo GitHub ao backend configurado para a troca por token. As chamadas para consultar listas e perfis são feitas diretamente entre a extensão e o GitHub. O token pessoal inserido manualmente é enviado do navegador ao GitHub e, para sincronizar os dados da conta, ao backend por HTTPS.
 
 ## Serviços de Terceiros
 
-A extensão interage com os serviços oficiais do GitHub por meio de sua API pública. O fluxo OAuth também interage com o backend configurado pelo operador, exclusivamente para iniciar e concluir a autenticação.
+A extensão interage com os serviços oficiais do GitHub por meio de sua API pública. O backend configurado pelo operador inicia e conclui a autenticação e armazena no PostgreSQL os dados de conta e preferências descritos nesta política.
+O provedor de hospedagem e o serviço PostgreSQL configurados pelo operador processam esses dados para manter o backend em funcionamento.
 
 O uso desses serviços está sujeito aos termos e políticas do GitHub.
 
 ## Segurança
 
-O fluxo OAuth usa `state`, PKCE e tickets de uso único com expiração curta. O backend não recebe o client secret na extensão, não armazena tokens e não processa as listas de seguidores. A segurança da hospedagem do backend depende de sua configuração pelo operador.
+O fluxo OAuth usa `state`, PKCE e tickets de uso único com expiração curta. O backend não recebe o client secret na extensão, não persiste tokens e não processa listas de seguidores. A segurança da hospedagem e do banco de dados depende de sua configuração pelo operador.
 
 ## Alterações nesta Política
 

@@ -7,6 +7,7 @@ import { state } from "./store.js";
 import { getRateLimitDelay, ghFetch } from "./api.js";
 import { addEvent } from "./history.js";
 import { connectWithGitHub } from "./oauth.js";
+import { addAccountUnfollowable, removeAccountUnfollowable } from "./account.js";
 
 const { snapshots: SNAP, pending: PEND, cachedLists, token: TOKEN_KEY } = STORAGE_KEYS;
 const MASS_ACTION_KEY = STORAGE_KEYS.massActionProgress;
@@ -71,6 +72,8 @@ async function checkForChanges() {
   }
   if (!following || !followers) return;
 
+  await removeStaleUnfollowable(user, followers, token);
+
   const { unfollowers, notFollowingBack, mutuals } = computeRelationshipLists({ followers, following });
   const initialized = await getStorage(SNAP.initialized);
 
@@ -129,6 +132,31 @@ async function checkForChanges() {
     chrome.action.setBadgeBackgroundColor({ color: "#e34c26" });
   } else {
     chrome.action.setBadgeText({ text: "" });
+  }
+}
+
+async function removeStaleUnfollowable(user, followers, token) {
+  const accountId = await getStorage(STORAGE_KEYS.accountId);
+  if (accountId === null || String(accountId) !== String(user.id)) return;
+
+  const raw = await getStorage(STORAGE_KEYS.unfollowableLogins);
+  const inaccessible = Array.isArray(raw)
+    ? [...new Set(raw.filter((login) => typeof login === "string" && login.trim())
+      .map((login) => login.trim().toLowerCase()))]
+    : [];
+  const currentFollowers = new Set(followers.map((follower) => follower.login.toLowerCase()));
+  const stale = inaccessible.filter((login) => !currentFollowers.has(login));
+  if (!stale.length) return;
+
+  try {
+    await removeAccountUnfollowable(stale, token);
+    const staleSet = new Set(stale);
+    await setStorage(
+      STORAGE_KEYS.unfollowableLogins,
+      inaccessible.filter((login) => !staleSet.has(login)),
+    );
+  } catch (error) {
+    console.error("Could not remove accounts that no longer follow:", error);
   }
 }
 
@@ -289,9 +317,11 @@ async function startMassAction(actionType, pendingLogins) {
 
   const token = await getStorage(TOKEN_KEY);
   if (!token) return { ok: false, error: "Connect your GitHub account before starting." };
+  const accountId = await getStorage(STORAGE_KEYS.accountId);
 
   const job = {
     actionType,
+    accountId: accountId === null ? null : String(accountId),
     totalCount: logins.length,
     pendingLogins: logins,
     processedCount: 0,
@@ -347,6 +377,37 @@ async function runPersistedMassAction() {
       }
       chrome.alarms.clear(MASS_ACTION_ALARM);
       return;
+    }
+
+    const user = await bgFetch("/user", state.token);
+    if (!user || !Number.isSafeInteger(user.id)) {
+      const job = await getStorage(MASS_ACTION_KEY);
+      if (job?.status === "running") {
+        await setStorage(MASS_ACTION_KEY, { ...job, status: "failed", failureReason: "auth", updatedAt: Date.now() });
+      }
+      chrome.alarms.clear(MASS_ACTION_ALARM);
+      return;
+    }
+    const currentAccountId = String(user.id);
+    const pendingJob = await getStorage(MASS_ACTION_KEY);
+    if (pendingJob?.status === "running") {
+      const savedAccountId = await getStorage(STORAGE_KEYS.accountId);
+      const expectedAccountId = pendingJob.accountId ?? savedAccountId;
+      if (expectedAccountId && String(expectedAccountId) !== currentAccountId) {
+        await setStorage(MASS_ACTION_KEY, {
+          ...pendingJob,
+          currentLogin: null,
+          nextAttemptAt: null,
+          status: "cancelled",
+          failureReason: "account_changed",
+          updatedAt: Date.now(),
+        });
+        chrome.alarms.clear(MASS_ACTION_ALARM);
+        return;
+      }
+      if (!pendingJob.accountId) {
+        await setStorage(MASS_ACTION_KEY, { ...pendingJob, accountId: currentAccountId });
+      }
     }
 
     while (true) {
@@ -537,6 +598,13 @@ async function persistMassActionOutcome(actionType, login, result) {
     const unfollowable = new Set(Array.isArray(raw) ? raw : []);
     unfollowable.add(login);
     await setStorage(STORAGE_KEYS.unfollowableLogins, [...unfollowable]);
+    if (typeof state.token === "string" && state.token) {
+      try {
+        await addAccountUnfollowable([login], state.token);
+      } catch (error) {
+        console.error("Could not sync inaccessible account:", error);
+      }
+    }
     await addEvent({ type: "unfollowable", login, avatar_url: user.avatar_url || "" });
   }
 

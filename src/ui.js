@@ -92,8 +92,8 @@ class VirtualScroll {
   populate(node, user) {
     const { isMutual, isNotFollowingBack, followUser, unfollowUser, onWhitelistToggle, whitelist, unfollowableSet } = this.actions;
     const isNew = this.newSet.has(user.login);
-    const isWhitelisted = whitelist?.has(user.login);
-    const isUnfollowable = unfollowableSet?.has(user.login);
+    const isWhitelisted = containsLogin(whitelist, user.login);
+    const isUnfollowable = containsLogin(unfollowableSet, user.login);
 
     node.className = `user-item virtual${isNew ? " is-new" : ""}`;
     node.dataset.login = user.login;
@@ -116,6 +116,11 @@ class VirtualScroll {
 function avatarSrc(url) {
   const sep = url.includes("?") ? "&" : "?";
   return `${escHtml(url)}${sep}s=64`;
+}
+
+/** @param {Set<string>|undefined} logins @param {string} login */
+function containsLogin(logins, login) {
+  return logins?.has(login.toLowerCase()) || false;
 }
 
 function buildUserItemHtml(user, { isMutual, isNotFollowingBack, isNew, isWhitelisted, isUnfollowable }) {
@@ -186,8 +191,8 @@ function renderFullList(userList, list, actions, newSet) {
   const fragment = document.createDocumentFragment();
   list.forEach((user, i) => {
     const isNew = newSet.has(user.login);
-    const isWhitelisted = actions.whitelist?.has(user.login);
-    const isUnfollowable = actions.unfollowableSet?.has(user.login);
+    const isWhitelisted = containsLogin(actions.whitelist, user.login);
+    const isUnfollowable = containsLogin(actions.unfollowableSet, user.login);
     const item = document.createElement("div");
     item.className = `user-item${isNew ? " is-new" : ""}`;
     item.dataset.login = user.login;
@@ -253,7 +258,7 @@ export function renderHistory(events) {
 export function renderWhitelistManager(whitelist, allUsers) {
   const container = $("whitelist-list");
   const entries = [...whitelist].map((login) => {
-    const user = allUsers.find((u) => u.login === login);
+    const user = allUsers.find((u) => u.login.toLowerCase() === login.toLowerCase());
     return { login, avatar_url: user?.avatar_url ?? `https://avatars.githubusercontent.com/${login}` };
   });
 
@@ -295,12 +300,12 @@ function showEmptyForTab(activeTab) {
 
 export function updateStats(state) {
   $("count-all").textContent = state.whitelist?.size
-    ? state.unfollowers.filter((u) => !state.whitelist.has(u.login)).length
+    ? state.unfollowers.filter((u) => !containsLogin(state.whitelist, u.login)).length
     : state.unfollowers.length;
   $("count-mutual").textContent = state.mutuals.length;
 
   const nfbCount = (!state.showUnfollowable && state.unfollowable?.size)
-    ? state.notFollowingBack.filter((u) => !state.unfollowable.has(u.login)).length
+    ? state.notFollowingBack.filter((u) => !containsLogin(state.unfollowable, u.login)).length
     : state.notFollowingBack.length;
   $("count-not-following-back").textContent = nfbCount;
 }
@@ -313,11 +318,11 @@ function getFilteredList({ activeTab, query, sortBy, unfollowers, mutuals, notFo
       : unfollowers;
 
   if (activeTab === "all" && whitelist?.size) {
-    source = source.filter((u) => !whitelist.has(u.login));
+    source = source.filter((u) => !containsLogin(whitelist, u.login));
   }
 
   if (activeTab === "not-following-back" && !showUnfollowable && unfollowable?.size) {
-    source = source.filter((u) => !unfollowable.has(u.login));
+    source = source.filter((u) => !containsLogin(unfollowable, u.login));
   }
 
   if (query) {
@@ -341,11 +346,11 @@ export function renderList(state, actions = {}) {
   const isNotFollowingBack = state.activeTab === "not-following-back";
 
   const activeUnfollowableCount = (isNotFollowingBack && state.unfollowable?.size)
-    ? state.notFollowingBack.filter((u) => state.unfollowable.has(u.login)).length
+    ? state.notFollowingBack.filter((u) => containsLogin(state.unfollowable, u.login)).length
     : 0;
   const hasUnfollowable = activeUnfollowableCount > 0;
   const unfollowTargets = state.unfollowers.filter(
-    (u) => !state.whitelist?.has(u.login),
+    (u) => !containsLogin(state.whitelist, u.login),
   );
 
   $("btn-unfollow-all").style.display =
@@ -353,7 +358,7 @@ export function renderList(state, actions = {}) {
   $("btn-follow-all").classList.toggle(
     "hidden",
     !isNotFollowingBack || !state.notFollowingBack.some(
-      (u) => !state.unfollowable?.has(u.login),
+      (u) => !containsLogin(state.unfollowable, u.login),
     ),
   );
 
@@ -423,13 +428,21 @@ export function renderList(state, actions = {}) {
 }
 
 export function showToken() {
+  $("screen-startup").classList.add("hidden");
   $("screen-token").classList.remove("hidden");
   $("screen-main").classList.add("hidden");
 }
 
 export function showMain() {
+  $("screen-startup").classList.add("hidden");
   $("screen-token").classList.add("hidden");
   $("screen-main").classList.remove("hidden");
+}
+
+export function showStartup() {
+  $("screen-startup").classList.remove("hidden");
+  $("screen-token").classList.add("hidden");
+  $("screen-main").classList.add("hidden");
 }
 
 export function showLoading(msg) {

@@ -1,10 +1,12 @@
 // Chaves do chrome.storage.local
 export const STORAGE_KEYS = {
   token: "gh_token",
+  accountId: "github_account_id_v1",
   pageCache: "page_cache_v2",
   cachedLists: "cached_lists",
   massActionProgress: "mass_action_progress",
   unfollowableLogins: "unfollowable_logins_v1",
+  whitelist: "whitelist_v1",
 
   snapshots: {
     unfollowers: "snapshot_unfollowers",
@@ -21,7 +23,10 @@ export const STORAGE_KEYS = {
 };
 
 export const GITHUB_API = "https://api.github.com";
+
 export const OAUTH_BACKEND_URL = "https://unfollowers-api-icys.onrender.com";
+//export const OAUTH_BACKEND_URL ="http://localhost:3000";
+
 export const FETCH_TIMEOUT_MS = 30_000;
 export const MAX_RETRIES = 3;
 export const PAGE_SIZE = 100;

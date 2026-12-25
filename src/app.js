@@ -5,20 +5,34 @@ import { setStorageMulti, removeStorage, getStorage, setStorage } from "./storag
 import * as ui from "./ui.js";
 import { computeRelationshipLists, sleep, escHtml } from "./utils.js";
 import { STORAGE_KEYS, AUTO_REFRESH_MS, IS_DEV_MODE } from "./constants.js";
-import { addEvent, loadHistory, clearHistory, HISTORY_STORAGE_KEY } from "./history.js";
-import { loadWhitelist, addToWhitelist, removeFromWhitelist, WHITELIST_STORAGE_KEY } from "./whitelist.js";
+import { addEvent, loadHistory, clearHistory } from "./history.js";
+import {
+  loadAccountState,
+  importLegacyAccountData,
+  updateAccountPreferences,
+  addAccountWhitelist,
+  removeAccountWhitelist,
+  addAccountUnfollowable,
+  removeAccountUnfollowable,
+} from "./account.js";
 import {
   loadCustomization,
-  saveCustomization,
   applyCustomization,
   DEFAULT_CUSTOMIZATION,
+  CUSTOMIZATION_STORAGE_KEY,
 } from "./theme.js";
 import { getConfig, setConfig, getScenarios } from "./dev.js";
 import { t, tHtml, setLocale, getLocale, initI18n, applyI18nToDOM, getIntlLocale, SUPPORTED_LOCALES } from "./i18n.js";
 
 /** @typedef {Error & {isAuthError?:boolean,httpStatus?:number}} ApiError */
 
-const { snapshots: SNAP, pending: PEND, cachedLists: CACHED_LISTS_KEY, massActionProgress: MASS_ACTION_KEY, unfollowableLogins: UNFOLLOWABLE_KEY } = STORAGE_KEYS;
+const {
+  snapshots: SNAP,
+  pending: PEND,
+  cachedLists: CACHED_LISTS_KEY,
+  massActionProgress: MASS_ACTION_KEY,
+  unfollowableLogins: UNFOLLOWABLE_KEY,
+} = STORAGE_KEYS;
 const MANUAL_LOGIN_OPEN_KEY = "manual_login_open_v1";
 
 const tokenInput = $("token-input");
@@ -44,6 +58,9 @@ const modalIcon = document.querySelector(".modal-icon");
 
 state.whitelist = new Set();
 let currentCustomization = { ...DEFAULT_CUSTOMIZATION };
+let savedCustomizationScene = DEFAULT_CUSTOMIZATION.scene;
+let customizationSaveQueue = Promise.resolve();
+let customizationSelectionRevision = 0;
 
 /** @type {number|null} */
 let refreshTimer = null;
@@ -67,16 +84,117 @@ function scheduleAutoRefresh() {
 /** @param {string[]} logins */
 async function addUnfollowable(logins) {
   if (!logins.length) return;
-  for (const l of logins) state.unfollowable.add(l);
+  const normalized = [...new Set(logins.map((login) => login.trim().toLowerCase()).filter(Boolean))];
+  for (const login of normalized) state.unfollowable.add(login);
   await setStorage(UNFOLLOWABLE_KEY, [...state.unfollowable]);
+  try {
+    await addAccountUnfollowable(normalized);
+  } catch (error) {
+    console.error("Could not sync inaccessible accounts:", error);
+    ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
+  }
 }
 
 async function loadUnfollowable() {
   const raw = await getStorage(UNFOLLOWABLE_KEY);
-  const logins = Array.isArray(raw)
-    ? raw.filter((login) => typeof login === "string" && login.trim()).map((login) => login.trim())
+  const logins = normalizeStoredLogins(raw);
+  const missing = logins.filter((login) => !state.unfollowable.has(login));
+  if (missing.length && state.token) {
+    try {
+      await addAccountUnfollowable(missing);
+    } catch (error) {
+      console.error("Could not sync inaccessible accounts:", error);
+      ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
+    }
+  }
+  state.unfollowable = new Set([...state.unfollowable, ...logins]);
+}
+
+async function removeUnfollowableNoLongerFollowing() {
+  const followerLogins = new Set(state.followers.map((user) => user.login.toLowerCase()));
+  const staleLogins = [...state.unfollowable].filter((login) => !followerLogins.has(login.toLowerCase()));
+  if (!staleLogins.length) return;
+
+  try {
+    await removeAccountUnfollowable(staleLogins);
+    const staleSet = new Set(staleLogins);
+    state.unfollowable = new Set([...state.unfollowable].filter((login) => !staleSet.has(login)));
+    await setStorage(UNFOLLOWABLE_KEY, [...state.unfollowable]);
+  } catch (error) {
+    console.error("Could not remove accounts that no longer follow:", error);
+    ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
+  }
+}
+
+/** @param {unknown} value */
+function normalizeStoredLogins(value) {
+  return Array.isArray(value)
+    ? [...new Set(value
+      .filter((login) => typeof login === "string" && login.trim())
+      .map((login) => login.trim().toLowerCase()))]
     : [];
-  state.unfollowable = new Set(logins);
+}
+
+async function syncAccountData() {
+  if (!state.user?.id) throw new Error(t("accountSyncError"));
+  const currentAccountId = String(state.user.id);
+  const [previousAccountId, storedWhitelist, storedUnfollowable, storedCustomization] = await Promise.all([
+    getStorage(STORAGE_KEYS.accountId),
+    getStorage(STORAGE_KEYS.whitelist),
+    getStorage(UNFOLLOWABLE_KEY),
+    loadCustomization(),
+  ]);
+  const accountChanged = previousAccountId !== null && String(previousAccountId) !== currentAccountId;
+  const legacyWhitelist = accountChanged ? [] : normalizeStoredLogins(storedWhitelist);
+  const legacyUnfollowable = accountChanged ? [] : normalizeStoredLogins(storedUnfollowable);
+  const legacyCustomization = accountChanged ? DEFAULT_CUSTOMIZATION : storedCustomization;
+  const legacyLocale = accountChanged ? "pt" : getLocale();
+  let account = await loadAccountState();
+  if (!account.legacyImported) {
+    await importLegacyAccountData({
+      whitelist: legacyWhitelist,
+      unfollowable: legacyUnfollowable,
+      scene: legacyCustomization.scene,
+      locale: legacyLocale,
+    });
+    account = await loadAccountState();
+  } else {
+    const missingUnfollowable = legacyUnfollowable
+      .filter((login) => !account.unfollowable.includes(login));
+    if (missingUnfollowable.length) {
+      await addAccountUnfollowable(missingUnfollowable);
+      account = await loadAccountState();
+    }
+  }
+
+  const obsoleteLocalKeys = [STORAGE_KEYS.whitelist, CUSTOMIZATION_STORAGE_KEY];
+  if (accountChanged) {
+    obsoleteLocalKeys.push(
+      UNFOLLOWABLE_KEY,
+      CACHED_LISTS_KEY,
+      SNAP.unfollowers,
+      SNAP.notFollowingBack,
+      SNAP.mutuals,
+      SNAP.initialized,
+      PEND.unfollowers,
+      PEND.notFollowingBack,
+      PEND.mutuals,
+    );
+  }
+  await removeStorage(obsoleteLocalKeys);
+  await setStorage(UNFOLLOWABLE_KEY, account.unfollowable);
+  await setStorage(STORAGE_KEYS.accountId, currentAccountId);
+  state.whitelist = new Set(account.whitelist.map((login) => login.toLowerCase()));
+  state.unfollowable = new Set(account.unfollowable.map((login) => login.toLowerCase()));
+  currentCustomization = { scene: account.scene };
+  savedCustomizationScene = account.scene;
+  customizationSelectionRevision++;
+  applyCustomization(currentCustomization);
+  if (getLocale() !== account.locale) {
+    await setLocale(account.locale);
+    applyI18nToDOM();
+  }
+  $("menu-language-label").textContent = t("menuLanguage", { lang: LANG_LABELS[getLocale()] });
 }
 
 async function persistState() {
@@ -156,11 +274,14 @@ async function renderWhitelistTab() {
     btn.addEventListener("click", () => {
       const login = btn.dataset.remove;
       if (!login) return;
-      removeFromWhitelist(login).then(() => {
-        state.whitelist.delete(login);
+      removeAccountWhitelist(login).then(() => {
+        state.whitelist.delete(login.toLowerCase());
         renderWhitelistTab();
         ui.renderList(state, makeListActions());
-      }).catch(console.error);
+      }).catch((error) => {
+        console.error("Could not remove account from whitelist:", error);
+        ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
+      });
     });
   });
 }
@@ -234,15 +355,21 @@ async function handleFollowUser(login) {
 
 /** @param {string} login */
 async function handleWhitelistToggle(login) {
-  if (state.whitelist.has(login)) {
-    await removeFromWhitelist(login);
-    state.whitelist.delete(login);
-  } else {
-    await addToWhitelist(login);
-    state.whitelist.add(login);
+  const normalizedLogin = login.toLowerCase();
+  try {
+    if (state.whitelist.has(normalizedLogin)) {
+      await removeAccountWhitelist(normalizedLogin);
+      state.whitelist.delete(normalizedLogin);
+    } else {
+      await addAccountWhitelist(normalizedLogin);
+      state.whitelist.add(normalizedLogin);
+    }
+    ui.updateStats(state);
+    ui.renderList(state, makeListActions());
+  } catch (error) {
+    console.error("Could not update account whitelist:", error);
+    ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
   }
-  ui.updateStats(state);
-  ui.renderList(state, makeListActions());
 }
 
 let refreshInProgress = false;
@@ -274,6 +401,7 @@ async function refreshUserData({ silent = false, reloadAvatar = false } = {}) {
     Object.assign(state, computeRelationshipLists({ followers: state.followers, following: state.following }));
 
     await loadUnfollowable();
+    await removeUnfollowableNoLongerFollowing();
 
     const [pendingU, pendingN, pendingM, prevU, prevN, prevM, initialized] = await Promise.all([
       getStorage(PEND.unfollowers),
@@ -599,7 +727,7 @@ async function syncMassActionProgress(progress) {
 }
 
 async function handleUnfollowAll() {
-  const toUnfollow = state.unfollowers.filter((u) => !state.whitelist.has(u.login));
+  const toUnfollow = state.unfollowers.filter((u) => !state.whitelist.has(u.login.toLowerCase()));
   if (toUnfollow.length === 0) return;
 
   state.isProcessing = true;
@@ -619,7 +747,7 @@ async function handleUnfollowAll() {
 }
 
 async function handleFollowAll() {
-  const followable = state.notFollowingBack.filter((u) => !state.unfollowable?.has(u.login));
+  const followable = state.notFollowingBack.filter((u) => !state.unfollowable?.has(u.login.toLowerCase()));
   if (followable.length === 0) return;
 
   state.isProcessing = true;
@@ -757,29 +885,6 @@ async function handleLogout() {
   ui.showToken();
 }
 
-async function handleExport() {
-  const [whitelistRaw, historyRaw] = await Promise.all([
-    getStorage(WHITELIST_STORAGE_KEY),
-    getStorage(HISTORY_STORAGE_KEY),
-  ]);
-  const data = {
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    whitelist: Array.isArray(whitelistRaw) ? whitelistRaw : [],
-    history: Array.isArray(historyRaw) ? historyRaw : [],
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `github-unfollowers-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  ui.showToast(t("exportSuccess"));
-}
-
 /** @type {Record<string, string>} */
 /** @type {Record<string,string>} */
 const LANG_LABELS = {
@@ -838,8 +943,15 @@ function renderLanguageList(query) {
     btn.addEventListener("click", async () => {
       const code = btn.dataset.lang;
       if (!code) return;
-      await setLocale(code);
-      applyI18nToDOM();
+      try {
+        await updateAccountPreferences({ locale: code });
+        await setLocale(code);
+        applyI18nToDOM();
+      } catch (error) {
+        console.error("Could not save account language preference:", error);
+        ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
+        return;
+      }
       if (state.user) {
         setUserHeader(state.user);
         ui.updateStats(state);
@@ -915,6 +1027,7 @@ async function handleConnect() {
     await setStorage(STORAGE_KEYS.token, token);
     removeStorage(MANUAL_LOGIN_OPEN_KEY).catch(console.error);
     state.user = user;
+    await syncAccountData();
     ui.showMain();
     await refreshUserData();
   } catch (e) {
@@ -939,6 +1052,7 @@ async function completeOAuthLogin(token, user) {
   oauthLoginCompletion = (async () => {
     state.token = token;
     state.user = user || await api.fetchUser();
+    await syncAccountData();
     ui.showMain();
     await refreshUserData();
     oauthLoginCompletedToken = token;
@@ -1029,9 +1143,27 @@ function syncCustomizationPanel() {
   });
 }
 
-async function persistCustomization() {
-  await saveCustomization(currentCustomization);
+/** @param {string} scene */
+function persistCustomization(scene) {
+  const revision = ++customizationSelectionRevision;
+  currentCustomization = { scene };
+  applyCustomization(currentCustomization);
   syncCustomizationPanel();
+
+  const save = customizationSaveQueue.then(() => updateAccountPreferences({ scene }));
+  customizationSaveQueue = save.then(() => {}, () => {});
+
+  return save.then(() => {
+    savedCustomizationScene = scene;
+  }).catch((error) => {
+    console.error("Could not save account header scene:", error);
+    if (revision === customizationSelectionRevision) {
+      currentCustomization = { scene: savedCustomizationScene };
+      applyCustomization(currentCustomization);
+      syncCustomizationPanel();
+    }
+    ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
+  });
 }
 
 /** @type {string|null} */
@@ -1165,13 +1297,12 @@ function bindEventListeners() {
 
   document.querySelectorAll(".scene-card").forEach((card) => {
     card.addEventListener("click", () => {
-      currentCustomization.scene = card.dataset.scene || "classic";
-      persistCustomization().catch(console.error);
+      const scene = card.dataset.scene;
+      if (scene) persistCustomization(scene).catch(console.error);
     });
   });
   $("customize-reset").addEventListener("click", () => {
-    currentCustomization = { ...DEFAULT_CUSTOMIZATION };
-    persistCustomization().catch(console.error);
+    persistCustomization(DEFAULT_CUSTOMIZATION.scene).catch(console.error);
   });
 
   // Language picker
@@ -1182,13 +1313,6 @@ function bindEventListeners() {
   });
 
   $("menu-refresh").addEventListener("click", () => { closeMenu(); handleRefresh(); });
-  $("menu-export").addEventListener("click", () => { closeMenu(); handleExport(); });
-  $("menu-import").addEventListener("click", () => {
-    closeMenu();
-    if (chrome?.tabs?.create && chrome.runtime?.getURL) {
-      chrome.tabs.create({ url: chrome.runtime.getURL("src/import/import.html") });
-    }
-  });
   $("menu-report")?.addEventListener("click", () => closeMenu());
   $("menu-logout").addEventListener("click", () => { closeMenu(); handleLogout(); });
 
@@ -1223,6 +1347,7 @@ function bindEventListeners() {
 }
 
 async function init() {
+  ui.showStartup();
   await initI18n();
   applyI18nToDOM();
 
@@ -1236,9 +1361,6 @@ async function init() {
   // Atualiza o rótulo do menu de idioma
   $("menu-language-label").textContent = t("menuLanguage", { lang: LANG_LABELS[getLocale()] });
 
-  state.whitelist = await loadWhitelist();
-  await loadUnfollowable();
-
   const token = await getStorage(STORAGE_KEYS.token);
   if (!token) { ui.showToken(); return; }
 
@@ -1246,6 +1368,7 @@ async function init() {
 
   try {
     state.user = await api.fetchUser();
+    await syncAccountData();
     ui.showMain();
 
     const cached = await getStorage(CACHED_LISTS_KEY);
@@ -1289,4 +1412,8 @@ async function init() {
   }
 }
 
-init();
+init().catch((error) => {
+  console.error("Could not initialize the extension:", error);
+  ui.showToken();
+  ui.showConnectError(t("extensionInitError"));
+});

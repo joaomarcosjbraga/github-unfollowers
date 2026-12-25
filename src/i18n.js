@@ -1,6 +1,6 @@
 import { getStorage, setStorage } from "./storage.js";
 
-const LOCALE_KEY = "locale_v1";
+export const LOCALE_STORAGE_KEY = "locale_v1";
 export const SUPPORTED_LOCALES = ["pt", "en"];
 const DEFAULT = "pt";
 const LOCALE_MAP = {
@@ -90,39 +90,19 @@ const TRANSLATIONS = {
     modalCancel: "Cancelar",
     modalTitleUnfollow: "Deixar de seguir?",
     modalTitleFollow: "Seguir de volta?",
-    modalTitleImport: "Importar dados?",
     modalTextUnfollow:
       "Você está prestes a deixar de seguir <strong>{count}</strong> usuário(s) que não te seguem de volta.",
     modalTextFollow: "Você está prestes a seguir <strong>{count}</strong> usuário(s) que te seguem.",
     modalTextResumeFollow: "Você está prestes a seguir <strong>{count}</strong> usuário(s) que te seguem.",
     modalTextResumeUnfollow:
       "Você está prestes a deixar de seguir <strong>{count}</strong> usuário(s) que não te seguem de volta.",
-    modalTextImport:
-      "Importar <strong>{whitelistCount}</strong> utilizador(es) na whitelist e <strong>{historyCount}</strong> evento(s) de histórico.<br><br>Os dados atuais serão substituídos.",
     modalConfirmUnfollow: "Sim, deixar de seguir",
     modalConfirmFollow: "Sim, seguir",
-    modalConfirmImport: "Sim, importar",
 
     // -- Menu --
     menuOptions: "Opções",
     customizePanel: "Personalizar painel",
     menuRefresh: "Recarregar dados",
-    menuExport: "Exportar dados",
-    menuImport: "Importar dados",
-    importDo: "Importar",
-    importFileTitle: "Importar arquivo de backup",
-    importFilePick: "Escolher arquivo",
-    importFileDragHint: "ou arraste e solte o arquivo .json aqui",
-    importFileSelected: "Arquivo selecionado",
-    importFileDone: "Importação concluída!",
-    importFileSuccessHint: "Os dados foram restaurados. Você pode fechar esta aba e abrir a extensão novamente.",
-    importFileClose: "Fechar",
-    importFileHint: "Restaura sua whitelist e seu histórico de ações exportados pelo GitHub Unfollowers.",
-    importStepFile: "Arquivo",
-    importStepConfirm: "Confirmar",
-    importStepDone: "Concluído",
-    importSuccess: "Dados importados com sucesso.",
-    exportSuccess: "Dados exportados com sucesso.",
     menuDev: "Simular erros",
     menuReport: "Reportar problema",
     menuLogout: "Desconectar",
@@ -170,12 +150,18 @@ const TRANSLATIONS = {
     // -- Connect flow --
     connectChecking: "Verificando...",
     connectWakingBackend: "Acordando servidor...",
+    restoringSession: "Restaurando sua sessão...",
+    extensionInitError: "Não foi possível iniciar a extensão. Feche e abra novamente.",
     connectErrorNoToken: "Cole seu Personal Access Token acima.",
     connectErrorExpired: "Token inválido ou expirado. Gere um novo token.",
     connectErrorSession:
       "Sessão expirada. Seu token foi removido. Faça login novamente.",
     connectErrorTokenExpired:
       "Token salvo expirou ou foi revogado. Gere um novo.",
+    accountAuthError:
+      "Sua sessão do GitHub expirou. Entre novamente para sincronizar os dados da conta.",
+    accountSyncError:
+      "Não foi possível sincronizar os dados da conta. Verifique sua conexão e tente novamente.",
 
     // -- Generic error --
     errorTitle: "Algo deu errado",
@@ -189,10 +175,6 @@ const TRANSLATIONS = {
     errorGitHubTemp: "Erro temporário do GitHub. Tente novamente.",
     errorUnfollow: "Erro ao deixar de seguir {login}: {message}",
     errorFollow: "Erro ao seguir {login}: {message}",
-
-    // -- Import errors --
-    importErrorFormat: "Formato de ficheiro inválido.",
-    importErrorGeneric: "Erro ao importar: {message}",
 
     // -- HTTP error messages (utils) --
     http400: "Algo foi enviado de forma incorreta. Por favor, tente novamente.",
@@ -293,7 +275,6 @@ const TRANSLATIONS = {
     modalCancel: "Cancel",
     modalTitleUnfollow: "Unfollow?",
     modalTitleFollow: "Follow back?",
-    modalTitleImport: "Import data?",
     modalTextUnfollow:
       "You are about to unfollow <strong>{count}</strong> user(s) who don't follow you back.",
     modalTextFollow:
@@ -302,31 +283,12 @@ const TRANSLATIONS = {
       "You are about to follow <strong>{count}</strong> user(s) who follow you.",
     modalTextResumeUnfollow:
       "You are about to unfollow <strong>{count}</strong> user(s) who don't follow you back.",
-    modalTextImport:
-      "Import <strong>{whitelistCount}</strong> user(s) in whitelist and <strong>{historyCount}</strong> history event(s).<br><br>Current data will be replaced.",
     modalConfirmUnfollow: "Yes, unfollow",
     modalConfirmFollow: "Yes, follow",
-    modalConfirmImport: "Yes, import",
 
     menuOptions: "Options",
     customizePanel: "Customize panel",
     menuRefresh: "Refresh data",
-    menuExport: "Export data",
-    menuImport: "Import data",
-    importDo: "Import",
-    importFileTitle: "Import backup file",
-    importFilePick: "Choose file",
-    importFileDragHint: "or drag and drop the .json file here",
-    importFileSelected: "Selected file",
-    importFileDone: "Import complete!",
-    importFileSuccessHint: "Your data has been restored. You can close this tab and reopen the extension.",
-    importFileClose: "Close",
-    importFileHint: "Restores your whitelist and action history exported by GitHub Unfollowers.",
-    importStepFile: "File",
-    importStepConfirm: "Confirm",
-    importStepDone: "Done",
-    importSuccess: "Data imported successfully.",
-    exportSuccess: "Data exported successfully.",
     menuDev: "Simulate errors",
     menuReport: "Report issue",
     menuLogout: "Disconnect",
@@ -368,12 +330,18 @@ const TRANSLATIONS = {
 
     connectChecking: "Verifying...",
     connectWakingBackend: "Waking up server...",
+    restoringSession: "Restoring your session...",
+    extensionInitError: "Could not start the extension. Close and reopen it.",
     connectErrorNoToken: "Paste your Personal Access Token above.",
     connectErrorExpired: "Invalid or expired token. Generate a new one.",
     connectErrorSession:
       "Session expired. Your token has been removed. Login again.",
     connectErrorTokenExpired:
       "Saved token expired or was revoked. Generate a new one.",
+    accountAuthError:
+      "Your GitHub session expired. Sign in again to sync account data.",
+    accountSyncError:
+      "Could not sync account data. Check your connection and try again.",
 
     errorTitle: "Something went wrong",
     errorRetry: "Try again",
@@ -384,9 +352,6 @@ const TRANSLATIONS = {
     errorGitHubTemp: "Temporary GitHub error. Please try again.",
     errorUnfollow: "Error unfollowing {login}: {message}",
     errorFollow: "Error following {login}: {message}",
-
-    importErrorFormat: "Invalid file format.",
-    importErrorGeneric: "Error importing: {message}",
 
     http400: "Something was sent incorrectly. Please try again.",
     http401: "Your session expired. Please log in again.",
@@ -488,7 +453,7 @@ export function getIntlLocale() {
 export async function setLocale(locale) {
   if (!SUPPORTED_LOCALES.includes(locale)) return;
   currentLocale = locale;
-  await setStorage(LOCALE_KEY, locale);
+  await setStorage(LOCALE_STORAGE_KEY, locale);
   applyI18nToDOM();
   document.documentElement.lang = LOCALE_MAP[currentLocale] || "en";
 }
@@ -498,7 +463,7 @@ export async function setLocale(locale) {
  * @returns {Promise<string>}
  */
 export async function initI18n() {
-  const saved = await getStorage(LOCALE_KEY);
+  const saved = await getStorage(LOCALE_STORAGE_KEY);
   if (saved && SUPPORTED_LOCALES.includes(saved)) {
     currentLocale = saved;
   } else {

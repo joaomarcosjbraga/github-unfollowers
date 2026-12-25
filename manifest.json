@@ -6,7 +6,7 @@
   "description": "Descubra quem não te segue de volta, quem você não segue e seus seguidores mútuos no GitHub.",
   "author": "João M J Braga",
   "permissions": ["storage", "alarms", "identity"],
-  "host_permissions": ["https://api.github.com/*", "https://github.com/*", "https://avatars.githubusercontent.com/*", "https://unfollowers-api-icys.onrender.com/*"],
+  "host_permissions": ["https://api.github.com/*", "https://github.com/*", "https://avatars.githubusercontent.com/*", "https://unfollowers-api-icys.onrender.com/*", "http://localhost:3000/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: blob: https://avatars.githubusercontent.com;"
   },
