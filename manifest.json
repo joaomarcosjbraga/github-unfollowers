@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GitHub Unfollowers",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxtg7lH6yk/RMj+OGr0izt6JsH9LHBql7VwM/mz21L6aUIRkqJfjxu70v+HTs+ND0wS+KOXfFZDm3aRSs3slhinIYYi4tEQfXrS847n2QKQOTEvNHVx5jlMzt288ZFDVWVrptenXH1Q4HLvhl85wRnNKCrlzM177R5zVGOUPNjKdvNPvfCn9G2Dw9PktNoUYMbpiIGHL5GTj06udpTcIR13bfsN6c+UnBtuX+721pISPFDxS2Tpil9tXSUztxEUetHMcgSr2iT0Wy+qYotiUZEP1Bigbjke+ynS/bNC8hNBPrlviGdRp3tkpSZ3KL3+G+exOPf+Ph03L333jpnHU0BQIDAQAB",
   "description": "Descubra quem não te segue de volta, quem você não segue e seus seguidores mútuos no GitHub.",
   "author": "João M J Braga",
