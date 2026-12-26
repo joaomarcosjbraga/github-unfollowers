@@ -6,6 +6,31 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/) e conve
 
 ---
 
+## [1.7.1] - 2026-12-26
+
+### Alterado
+
+- Seletor de tipo de evento do Histórico redesenhado como um menu personalizado, com cantos arredondados, cores do tema e navegação acessível por teclado.
+
+## [1.7.0] - 2026-12-26
+
+### Adicionado
+
+- Filtros do Histórico por username e tipo de evento, com categorias para eventos de seguir, deixar de seguir, perfil inacessível e ausência de follow de volta.
+- Personalização do cabeçalho com cenas visuais selecionáveis.
+- Sincronização por conta GitHub das preferências de whitelist, perfis inacessíveis, cena do cabeçalho e idioma.
+
+### Alterado
+
+- Fluxo de login OAuth mais resiliente e etapa de login manual com token reorganizada.
+- Estrutura interna reorganizada em módulos para API, popup, serviços, estado e utilitários compartilhados.
+
+### Removido
+
+- Alternância de tema; a interface mantém o tema escuro e permite personalizar as cenas do cabeçalho.
+
+---
+
 ## [1.6.0] - 2026-12-12
 
 ### Alterado
