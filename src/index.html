@@ -235,7 +235,17 @@
           <span class="sub-screen-title"><span data-i18n="historyTitle">Histórico</span> <span class="sub-screen-hint" data-i18n="historyHint">30 dias</span></span>
           <button class="btn btn-ghost btn-xs" id="btn-clear-history" data-i18n="btnClearHistory">Limpar</button>
         </div>
-        <div class="user-list" id="history-list"></div>
+        <div class="history-filters">
+          <input class="search-input" id="history-search" type="search" data-i18n-placeholder="historySearch" data-i18n-aria-label="historySearch" placeholder="Buscar por username..." />
+          <select class="history-type-filter" id="history-type" data-i18n-aria-label="historyFilterLabel" aria-label="Tipo de evento">
+            <option value="all" data-i18n="historyFilterAll">Todos os eventos</option>
+            <option value="followed" data-i18n="historyFollowed">Seguiu</option>
+            <option value="unfollowed" data-i18n="historyUnfollowed">Deixou de seguir</option>
+            <option value="unfollowable" data-i18n="historyInaccessible">Inacessível</option>
+            <option value="not_following_back" data-i18n="historyNotFollowingBack">Não segue de volta</option>
+          </select>
+        </div>
+        <div class="user-list" id="history-list" aria-live="polite"></div>
       </div>
 
       <!-- Whitelist state -->

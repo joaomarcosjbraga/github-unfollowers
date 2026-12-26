@@ -1473,6 +1473,33 @@ body {
    HISTÓRICO
    ═══════════════════════════════════════════════════════════════ */
 
+.history-filters {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 2px;
+}
+
+.history-filters .search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.history-type-filter {
+  max-width: 48%;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: none;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 12px;
+  padding: 8px;
+}
+
+.history-type-filter:focus {
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+
 .history-item {
   display: flex;
   align-items: center;
