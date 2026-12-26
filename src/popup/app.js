@@ -199,6 +199,7 @@ async function syncAccountData() {
   if (getLocale() !== account.locale) {
     await setLocale(account.locale);
     applyI18nToDOM();
+    refreshHistoryTypePicker();
   }
   $("menu-language-label").textContent = t("menuLanguage", { lang: LANG_LABELS[getLocale()] });
 }
@@ -264,6 +265,122 @@ function showMainTab(tab) {
 
   if (tab === "history") renderHistoryTab().catch(() => {});
   if (tab === "whitelist") renderWhitelistTab().catch(() => {});
+}
+
+function refreshHistoryTypePicker() {
+  const select = /** @type {HTMLSelectElement} */ ($("history-type"));
+  const trigger = $("history-type-trigger");
+  const label = $("history-type-label");
+  const options = $("history-type-options");
+  if (!select || !trigger || !label || !options) return;
+
+  const selectedOption = select.selectedOptions[0];
+  label.textContent = selectedOption?.textContent || "";
+  trigger.setAttribute("aria-valuetext", selectedOption?.textContent || "");
+
+  options.querySelectorAll("[role='option']").forEach((element) => {
+    const option = /** @type {HTMLElement} */ (element);
+    const sourceOption = [...select.options].find((item) => item.value === option.dataset.value);
+    if (sourceOption) option.textContent = sourceOption.textContent || "";
+    option.setAttribute("aria-selected", String(option.dataset.value === select.value));
+  });
+}
+
+function setupHistoryTypePicker() {
+  const select = /** @type {HTMLSelectElement} */ ($("history-type"));
+  const picker = $("history-type-picker");
+  const trigger = $("history-type-trigger");
+  const listbox = $("history-type-options");
+  if (!select || !picker || !trigger || !listbox) return;
+
+  const choices = [...select.options].map((sourceOption) => {
+    const option = document.createElement("div");
+    option.className = "history-type-option";
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    option.tabIndex = -1;
+    option.dataset.value = sourceOption.value;
+    option.textContent = sourceOption.textContent || "";
+    option.addEventListener("click", () => {
+      select.value = sourceOption.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      closePicker(true);
+    });
+    return option;
+  });
+  listbox.replaceChildren(...choices);
+
+  /** @param {number} index */
+  function setActive(index) {
+    const options = [...listbox.querySelectorAll("[role='option']")];
+    const boundedIndex = Math.max(0, Math.min(index, options.length - 1));
+    options.forEach((option, optionIndex) => {
+      option.classList.toggle("is-active", optionIndex === boundedIndex);
+      option.tabIndex = optionIndex === boundedIndex ? 0 : -1;
+    });
+    options[boundedIndex]?.focus();
+  }
+
+  function openPicker() {
+    const options = [...listbox.querySelectorAll("[role='option']")];
+    const selectedIndex = options.findIndex((option) => option.dataset.value === select.value);
+    listbox.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    setActive(selectedIndex < 0 ? 0 : selectedIndex);
+  }
+
+  function closePicker(returnFocus = false) {
+    listbox.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    listbox.querySelectorAll(".is-active").forEach((option) => option.classList.remove("is-active"));
+    if (returnFocus) trigger.focus();
+  }
+
+  trigger.addEventListener("click", () => {
+    if (listbox.hidden) openPicker();
+    else closePicker();
+  });
+  trigger.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (listbox.hidden) openPicker();
+  });
+  listbox.addEventListener("keydown", (event) => {
+    const options = [...listbox.querySelectorAll("[role='option']")];
+    const activeElement = document.activeElement;
+    const activeIndex = activeElement ? options.indexOf(activeElement) : -1;
+    let nextIndex = activeIndex;
+    if (event.key === "ArrowDown") nextIndex = Math.min(activeIndex + 1, options.length - 1);
+    else if (event.key === "ArrowUp") nextIndex = Math.max(activeIndex - 1, 0);
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = options.length - 1;
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker(true);
+      return;
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      /** @type {HTMLElement|null} */ (document.activeElement)?.click();
+      return;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setActive(nextIndex);
+  });
+  listbox.addEventListener("focusout", (event) => {
+    if (!(event.relatedTarget instanceof Node) || !picker.contains(event.relatedTarget)) closePicker();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!(event.target instanceof Node) || !picker.contains(event.target)) {
+      if (!listbox.hidden) closePicker();
+    }
+  });
+  select.addEventListener("change", refreshHistoryTypePicker);
+  refreshHistoryTypePicker();
 }
 
 async function renderHistoryTab() {
@@ -971,6 +1088,7 @@ function renderLanguageList(query) {
         await updateAccountPreferences({ locale: code });
         await setLocale(code);
         applyI18nToDOM();
+        refreshHistoryTypePicker();
       } catch (error) {
         console.error("Could not save account language preference:", error);
         ui.showToast(error instanceof Error ? error.message : t("accountSyncError"), { type: "error" });
@@ -1301,6 +1419,7 @@ function bindEventListeners() {
   $("nav-tab-history").addEventListener("click", () => showMainTab("history"));
   $("nav-tab-whitelist").addEventListener("click", () => showMainTab("whitelist"));
 
+  setupHistoryTypePicker();
   $("history-search").addEventListener("input", () => renderHistoryTab().catch(console.error));
   $("history-type").addEventListener("change", () => renderHistoryTab().catch(console.error));
 

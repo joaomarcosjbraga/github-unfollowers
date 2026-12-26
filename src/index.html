@@ -237,7 +237,14 @@
         </div>
         <div class="history-filters">
           <input class="search-input" id="history-search" type="search" data-i18n-placeholder="historySearch" data-i18n-aria-label="historySearch" placeholder="Buscar por username..." />
-          <select class="history-type-filter" id="history-type" data-i18n-aria-label="historyFilterLabel" aria-label="Tipo de evento">
+          <div class="history-type-picker" id="history-type-picker">
+            <button class="history-type-filter" id="history-type-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="history-type-options" data-i18n-aria-label="historyFilterLabel" aria-label="Tipo de evento">
+              <span id="history-type-label"></span>
+              <svg class="history-type-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.22 5.47a.75.75 0 0 1 1.06 0L8 9.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L3.22 6.53a.75.75 0 0 1 0-1.06Z"/></svg>
+            </button>
+            <div class="history-type-options" id="history-type-options" role="listbox" aria-labelledby="history-type-trigger" hidden></div>
+          </div>
+          <select class="history-type-source" id="history-type" tabindex="-1" aria-hidden="true">
             <option value="all" data-i18n="historyFilterAll">Todos os eventos</option>
             <option value="followed" data-i18n="historyFollowed">Seguiu</option>
             <option value="unfollowed" data-i18n="historyUnfollowed">Deixou de seguir</option>
