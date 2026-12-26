@@ -268,7 +268,12 @@ function showMainTab(tab) {
 
 async function renderHistoryTab() {
   const events = await loadHistory();
-  ui.renderHistory(events);
+  const search = /** @type {HTMLInputElement} */ ($("history-search")).value.trim().toLowerCase();
+  const type = /** @type {HTMLSelectElement} */ ($("history-type")).value;
+  const filtered = events.filter((event) =>
+    (type === "all" || event.type === type) && event.login.toLowerCase().includes(search),
+  );
+  ui.renderHistory(filtered, events.length > 0 && filtered.length === 0);
 }
 
 async function renderWhitelistTab() {
@@ -1295,6 +1300,9 @@ function bindEventListeners() {
   $("nav-tab-results").addEventListener("click", () => showMainTab("results"));
   $("nav-tab-history").addEventListener("click", () => showMainTab("history"));
   $("nav-tab-whitelist").addEventListener("click", () => showMainTab("whitelist"));
+
+  $("history-search").addEventListener("input", () => renderHistoryTab().catch(console.error));
+  $("history-type").addEventListener("change", () => renderHistoryTab().catch(console.error));
 
   $("btn-clear-history").addEventListener("click", () => {
     clearHistory().then(() => renderHistoryTab()).catch(console.error);

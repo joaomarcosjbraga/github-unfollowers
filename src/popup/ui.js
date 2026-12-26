@@ -11,7 +11,7 @@ import { t, tHtml, getIntlLocale } from "../shared/i18n.js";
 let currentVirtual = null;
 
 class VirtualScroll {
-  /**
+   /**
    * @param {HTMLElement} container
    * @param {GHUser[]} list
    * @param {ListActions} actions
@@ -232,15 +232,18 @@ function renderFullList(userList, list, actions, newSet) {
   userList.appendChild(fragment);
 }
 
-/** @param {HistoryEvent[]|null} events */
-export function renderHistory(events) {
+/**
+ * @param {HistoryEvent[]|null} events
+ * @param {boolean} [noMatches]
+ */
+export function renderHistory(events, noMatches = false) {
   const container = $("history-list");
   const locale = getIntlLocale();
   if (!events || events.length === 0) {
     container.innerHTML = `
       <div class="state-center">
         ${ICON_HISTORY_EMPTY}
-        <p>${escHtml(t("historyEmpty"))}</p>
+        <p>${escHtml(t(noMatches ? "historyNoResults" : "historyEmpty"))}</p>
       </div>`;
     return;
   }
@@ -258,10 +261,10 @@ export function renderHistory(events) {
 
   /** @type {Record<string,string>} */
   const typeLabels = {
-    unfollowed: t("badgeUnfollowed"),
-    unfollowable: t("badgeInaccessible"),
-    not_following_back: t("badgeNotFollowingBack"),
-    followed: t("badgeFollowed"),
+    unfollowed: t("historyUnfollowed"),
+    unfollowable: t("historyInaccessible"),
+    not_following_back: t("historyNotFollowingBack"),
+    followed: t("historyFollowed"),
   };
 
   container.innerHTML = events
